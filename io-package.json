@@ -2,8 +2,12 @@
   "common": {
     "name": "adaptivehome",
     "stopTimeout": 3000,
-    "version": "0.1.0-beta.10",
+    "version": "0.1.0-beta.11",
     "news": {
+      "0.1.0-beta.11": {
+        "en": "Interactive instance settings, bounded shutdown and light recovery; independent passive context and value-bound HmIP receipts from existing responses. No extra manufacturer requests or automatic actor handoff.",
+        "de": "Interaktive Instanzeinstellungen, begrenztes Beenden und abgesicherter Lichtnachlauf; unabhängige Kontext- und wertgebundene passive HmIP-Nachweise aus vorhandenen Antworten. Keine zusätzlichen Herstellerabfragen oder automatische Aktorübergabe."
+      },
       "0.1.0-beta.10": {
         "en": "Passive HmIP reads from existing manufacturer states without additional cloud requests; validate selected weather forecast receipts independently and preserve original freshness.",
         "de": "Passive HmIP-Lesedaten aus vorhandenen Herstellerzuständen ohne zusätzliche Cloudabfragen; Wettervorhersagen anhand der einzelnen Bestätigungen prüfen und ursprüngliche Frische erhalten."

@@ -5,6 +5,12 @@ air quality, scheduled equipment and continuous minimum service. Start with one 
 learning up to an automatic observe → learn → plan → execute → check effect → rollback cycle.
 No language model, notification account, Node-RED or separate web app is required.
 
+**0.1.0-beta.11** includes interactive instance settings, bounded shutdown,
+recoverable automatic light leases and passive context/HmIP freshness evidence.
+Existing manufacturer responses can confirm unchanged values without extra requests.
+Private source producers must be installed separately; physical handoff remains unaccepted.
+See [Beta 11 verification](docs/verification/beta11-release.md).
+
 **0.1.0-beta.10** adds passive HmIP reads from existing manufacturer states without extra
 cloud requests, an SDK configuration helper and corrected forecast receipt evaluation.
 Original receipt times and expiry limits remain authoritative; missing data stay unknown.
@@ -50,7 +56,7 @@ Tested locally: Node 24.22.1, controller 7.2.5, Admin 8.3.11 on Windows.
 Download the release's `.tgz` and `SHA256SUMS.txt`. Verify its checksum, then run in the ioBroker directory:
 
 ```sh
-npm install ./iobroker.adaptivehome-0.1.0-beta.10.tgz
+npm install ./iobroker.adaptivehome-0.1.0-beta.11.tgz
 iobroker upload adaptivehome
 iobroker add adaptivehome --enabled
 ```
@@ -130,6 +136,14 @@ Meter readings, power integration and estimates have distinct labels and coverag
 household energy-saving claim is made.
 
 ## Changelog
+
+### 0.1.0-beta.11
+
+* Open guided forms directly in instance settings, with validated advanced JSON.
+* Bound unload below host deadlines and block late startup/dispatch during shutdown.
+* Recover confirmed own light leases after short read gaps, with a complete new quiet period and preserved manual priority.
+* Preserve independent file evidence and bind passive HmIP receipts to exact cached values/versions; batch metadata from existing responses only.
+* Keep physical commissioning, actor handoff, npm and catalog acceptance separate.
 
 ### 0.1.0-beta.10
 

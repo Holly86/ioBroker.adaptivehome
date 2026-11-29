@@ -2721,5 +2721,30 @@
     "npmPublished": false,
     "verificationScope": "Published archive, isolated software checks and bounded read/shadow installation; stale/missing source reports and physical production acceptance remain separate.",
     "updatedAt": "2026-11-21T22:40:28.614Z"
+  },
+  "beta11Verification": {
+    "version": "0.1.0-beta.11",
+    "implementationStatus": "implemented",
+    "verificationStatus": "pending",
+    "evidence": "docs/verification/beta11-release.md",
+    "checks": {
+      "build": true,
+      "typecheck": true,
+      "lint": true,
+      "unitTypeScriptTests": 241,
+      "adminAndEntryContracts": 18,
+      "packageChecks": 59
+    },
+    "githubReleasePublished": false,
+    "privateReadOnlyInstallationPassed": false,
+    "additionalCloudRequests": 0,
+    "actorCommands": 0,
+    "houseRuleChanges": 0,
+    "physicalExpiryAcceptance": false,
+    "new24HourAcceptance": false,
+    "writerHandoffPerformed": false,
+    "readyForCutover": false,
+    "npmPublished": false,
+    "updatedAt": "2026-11-29T15:41:03.755Z"
   }
 }

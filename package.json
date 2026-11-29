@@ -1,6 +1,6 @@
 {
   "name": "iobroker.adaptivehome",
-  "version": "0.1.0-beta.10",
+  "version": "0.1.0-beta.11",
   "description": "Configurable capability-based home automation with optional local learning",
   "author": {
     "name": "Holly86",
@@ -61,6 +61,7 @@
     "docs/verification/scenarios.md",
     "docs/verification/shutdown-correction.md",
     "docs/verification/passive-recovery.md",
+    "docs/verification/beta11-release.md",
     "docs/integration-sdk.de.md",
     "docs/pilot.md",
     "docs/policy-parity.md",
