@@ -2322,7 +2322,7 @@
         "adminAndEntryContracts": 18,
         "packageChecks": 59,
         "isolatedControllerChecks": 4,
-        "privateAnonymizedReaderAndBridgeChecks": 27,
+        "privateAnonymizedReaderAndBridgeChecks": 28,
         "contextFileReplayValidFields": 14,
         "contextFileReplayTotalFields": 14,
         "contextFileReplayValidConnectionOutputs": 18,
@@ -2350,10 +2350,13 @@
       "new24HourAcceptance": false,
       "physicalAcceptance": false,
       "readyForCutover": false,
-      "ciPassed": false,
-      "ciStatus": "not-yet-run",
-      "updatedAt": "2026-11-29T15:23:24.994Z",
-      "localDevelopmentCandidateSha256": "a199d8bce5b325f049ca070fb09e44582cbd3568eef3ca4113ffb76424009236"
+      "ciPassed": true,
+      "ciStatus": "completed",
+      "updatedAt": "2026-11-29T15:33:07.846Z",
+      "localDevelopmentCandidateSha256": "a199d8bce5b325f049ca070fb09e44582cbd3568eef3ca4113ffb76424009236",
+      "ciJobsPassed": 7,
+      "ciRunId": 46278151423,
+      "testedSourceCommit": "1fed4b2ad6371bbf5b98e3e62deb1f7774f193a5"
     }
   ],
   "releaseHistory": [

@@ -33,7 +33,7 @@ disabled until a separately authorized installation of its maintained loader.
 
 Build, typecheck and lint pass. The local checks comprise 241 TypeScript tests,
 18 Admin/entry contracts, 59 package checks, four isolated controller checks and
-27 private anonymized reader/bridge tests.
+28 private anonymized reader/bridge tests.
 An unpublished local development candidate was also npm-installed in the isolated
 controller: 145 installed runtime/Admin files matched, and all four selected
 controller checks passed against that frozen archive. It is not a replacement
@@ -65,3 +65,8 @@ and an unchanged-service acceptance cannot be inferred from the offline replay.
 Physical light behavior, autonomous heating expiry/App priority, exclusive actor
 handoff and rollback acceptance remain outstanding. Cutover is not approved by
 these software checks.
+
+All seven [source CI jobs](https://github.com/Holly86/ioBroker.adaptivehome/actions/runs/46278151423) pass for commit
+`1fed4b2ad6371bbf5b98e3e62deb1f7774f193a5`: Node 22/24 on Linux, Windows and macOS, plus
+type/lint/Admin checks. The private bridge also rejects proof from an API session
+that was replaced while its response was pending.
