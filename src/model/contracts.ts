@@ -166,6 +166,7 @@ export const functionSchema = z.strictObject({
 	behavior: z
 		.strictObject({
 			continuityMs: z.number().int().min(1000).max(300000).default(30000),
+			maxRecoveryGapMs: z.number().int().min(1000).max(300000).optional(),
 			manualOffQuietMs: z.number().int().min(1000).max(86400000).optional(),
 			awayOff: z.boolean().default(false),
 			welcomeHoldMs: z.number().int().min(1000).max(86400000).optional(),

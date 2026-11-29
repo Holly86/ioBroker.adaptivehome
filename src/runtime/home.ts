@@ -260,7 +260,11 @@ export class HomeRuntime {
 				}),
 			);
 			for (const trace of Object.values(this.traces)) {
-				if (/unknown|unavailable|unverified|failed|uncertain|budget|audit/.test(trace.reasonCode)) {
+				if (
+					/unknown|unavailable|unverified|failed|uncertain|budget|audit|light_recovery_(waiting|expired|changed|evidence_missing)/.test(
+						trace.reasonCode,
+					)
+				) {
 					this.incidents.upsert(trace.functionId, trace.reasonCode, 'warning', this.clock.now());
 				} else {
 					this.incidents.resolveScope(trace.functionId, this.clock.now());

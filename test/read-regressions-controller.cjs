@@ -5,13 +5,19 @@ const { seed, preconfigure, operator, until, delay } = require('./controller-sui
 
 function defineReadRegressionTests({ suite }) {
 	suite('Passive HmIP through existing manufacturer states', getHarness => {
-		it('reads passive HmIP reports and their original evidence without backend messages or device commands', async function () {
+		it('validates passive batch receipts for an unchanged old value without backend messages or device commands', async function () {
 			this.timeout(30000);
 			const h = getHarness(),
 				c = emptyConfiguration();
-			const { hmipPassiveConnection } = require('../build/integrations/sdk');
+			const {
+				hmipPassiveConnection,
+				attachHmipEvidence,
+				hmipBatchReceiptId,
+				hmipEvidencePath,
+			} = require('../build/integrations/sdk');
 			const input = 'hmip.9.groups.example-group.actualTemperature',
 				link = 'hmip.9.info.connection';
+			const receipt = hmipBatchReceiptId('hmip.9');
 			c.connections = [
 				hmipPassiveConnection({
 					id: 'passive',
@@ -19,6 +25,7 @@ function defineReadRegressionTests({ suite }) {
 					enabled: true,
 					intervalMs: 1000,
 					maxAgeMs: 5000,
+					receipts: { [input]: receipt },
 					fields: [{ key: 'temperature', stateId: input, type: 'number', unit: '°C' }],
 				}),
 			];
@@ -52,6 +59,7 @@ function defineReadRegressionTests({ suite }) {
 			for (const [id, type] of [
 				[input, 'number'],
 				[link, 'boolean'],
+				[receipt, 'string'],
 			]) {
 				await h.objects.setObjectAsync(id, {
 					type: 'state',
@@ -60,6 +68,24 @@ function defineReadRegressionTests({ suite }) {
 				});
 			}
 			await h.states.setStateAsync(link, { val: true, ack: true });
+			await h.states.setStateAsync(input, { val: 21, ack: true, ts: 1000, lc: 500 });
+			const old = await h.states.getStateAsync(input);
+			let existingCalls = 0;
+			const api = {
+				callRestApi: async () => {
+					existingCalls++;
+					return { groups: { 'example-group': { actualTemperature: 21 } } };
+				},
+			};
+			const observer = attachHmipEvidence(
+				api,
+				'hmip.9',
+				[{ stateId: input, path: hmipEvidencePath('hmip.9', input) }],
+				{
+					readState: id => h.states.getStateAsync(id),
+					writeReceipt: (id, val) => h.states.setStateAsync(id, { val, ack: true }),
+				},
+			);
 			let requests = 0,
 				commands = 0;
 			const listener = (id, value) => {
@@ -75,7 +101,10 @@ function defineReadRegressionTests({ suite }) {
 			const rpc = await operator(h);
 			try {
 				await h.startAdapterAndWait(true);
-				await h.states.setStateAsync(input, { val: 21, ack: true });
+				assert.notEqual((await rpc('status')).result.sources.temperature?.quality, 'valid');
+				assert.equal(existingCalls, 0);
+				await api.callRestApi('home/getCurrentState');
+				await observer.drain();
 				await until(
 					async () => (await rpc('status')).result.sources.temperature?.quality === 'valid',
 					'passive manufacturer observation',
@@ -84,15 +113,22 @@ function defineReadRegressionTests({ suite }) {
 					async () => (await rpc('status')).result.sources.temperature?.quality !== 'valid',
 					'passive receipt expiration',
 				);
-				await h.states.setStateAsync(input, { val: 21, ack: true });
+				assert.equal(existingCalls, 1);
+				await api.callRestApi('home/getCurrentState');
+				await observer.drain();
 				await until(
 					async () => (await rpc('status')).result.sources.temperature?.quality === 'valid',
 					'unchanged confirmed passive report',
 				);
 				assert.equal(requests, 0);
 				assert.equal(commands, 0);
+				assert.equal(existingCalls, 2);
+				const unchanged = await h.states.getStateAsync(input);
+				assert.equal(unchanged.ts, old.ts);
+				assert.equal(unchanged.lc, old.lc);
 				assert.equal((await rpc('status')).result.commands.length, 0);
 			} finally {
+				observer.close();
 				h.removeListener('stateChange', listener);
 				await h.states.unsubscribeMessage('system.adapter.hmip.9');
 			}

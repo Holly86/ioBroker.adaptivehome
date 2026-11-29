@@ -53,3 +53,11 @@ may retain its earlier timeout; the corrected path is also tested with the legac
 1-second host budget. A shutdown warning indicates incomplete cleanup, not a new
 device command or a reason to retry manufacturer requests. See the
 [shutdown verification](verification/shutdown-correction.md) for scope and limits.
+
+The later development correction adds bounded light-lease recovery and passive
+context/manufacturer receipts. Waiting, changed or expired light evidence appears
+in status and incidents; cached ON is never sufficient for automatic adoption.
+See [recovery and receipt verification](verification/passive-recovery.md).
+Installing source code and the prepared private reader/metadata producer requires
+a separate scoped maintenance step. This correction performs no live restart,
+device command or rule change, and does not establish cutover readiness.

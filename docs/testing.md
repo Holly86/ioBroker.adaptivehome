@@ -39,3 +39,11 @@ Set ADAPTIVEHOME_VARIANTS=1 for the additional timezone/device-count/backend-pre
 
 See [scenario matrix](verification/scenarios.md), the per-AP evidence summaries and compatibility
 matrix. Original planning acceptance criteria remain unchanged. No raw private logs are public evidence.
+
+The post-Beta-10 [passive/recovery checks](verification/passive-recovery.md) cover
+short actuator/motion outages, complete quiet-time restart, manual OFF/ON and
+repeated button codes, unchanged-value HmIP batch receipts, bounded publication,
+source expiry and independent file evidence. The actual-controller passive suite
+uses only synthetic states and an existing-call stub; it has no cloud account.
+Manual-clock runtime checks cover the full five-minute quiet deadline without
+claiming a physical-device soak.

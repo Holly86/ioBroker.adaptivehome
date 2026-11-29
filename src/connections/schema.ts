@@ -135,6 +135,12 @@ export const connectionSchema = z.discriminatedUnion('kind', [
 			.array(
 				z.strictObject({
 					key,
+					receiptStateId: z
+						.string()
+						.min(3)
+						.max(512)
+						.refine(v => !/[\s*?[\]]/.test(v))
+						.optional(),
 					stateId: z
 						.string()
 						.min(3)

@@ -63,3 +63,31 @@ HTTP status and `retryAfterMs`/absolute `retryAt` without exposing the original
 exception. Registered hosts serialize only validated diagnostic fields; clients
 also validate the reply. Keep the existing authenticated session and its shared
 cooldown. Registering a read host grants no native writes or physical acceptance.
+
+Development source after Beta 10 exports `attachHmipEvidence`, `hmipEvidencePath`,
+`hmipBatchReceiptId`, `hmipReceiptId`, `HmipEvidencePort`, `passiveFileContext` and
+`passiveContextSchema`. They provide passive evidence, described in
+[connections](connections.md), with no native heating or device-write authority.
+
+```js
+const { attachHmipEvidence, hmipEvidencePath, hmipBatchReceiptId,
+    hmipPassiveConnection } = require('iobroker.adaptivehome/sdk');
+const backend = 'hmip.9';
+const stateId = backend + '.groups.example-room.actualTemperature';
+// existingApi belongs to the maintained backend; receiptPort writes metadata only.
+const observer = attachHmipEvidence(existingApi, backend,
+    [{ stateId, path: hmipEvidencePath(backend, stateId) }], receiptPort);
+const connection = hmipPassiveConnection({
+    id: 'passive', backend, enabled: false,
+    fields: [{ key: 'temperature', stateId, type: 'number', unit: '°C' }],
+    receipts: { [stateId]: hmipBatchReceiptId(backend) },
+});
+// Lifecycle: observer.close(); await observer.drain();
+```
+
+The port reads confirmed cached states and writes one JSON metadata state per
+observed response, with `ack: true` and a read-only object. It must never write a
+measurement, setpoint or actuator state. Create the metadata object once; do not
+recreate objects per input/response. Registration itself must cause zero API calls.
+Do not run a timer to call the wrapped API. Supply every identity guard required
+by the connection, preserving exact raw values/units and state timestamps.

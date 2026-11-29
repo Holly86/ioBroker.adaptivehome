@@ -291,11 +291,12 @@
         "docs/verification/readiness-connections.md",
         "docs/verification/read-only-host-context.md",
         "docs/verification/beta6-release.md",
-        "docs/verification/beta7-release.md"
+        "docs/verification/beta7-release.md",
+        "docs/verification/passive-recovery.md"
       ],
       "openChecks": [],
       "commit": "9399e491967c8780ca1bb64c9e82ad8d8f10fbee",
-      "updatedAt": "2026-11-10T08:35:55.157Z",
+      "updatedAt": "2026-11-29T15:23:24.994Z",
       "correctionSummary": "Published Beta 7: independent source receipts, read-only shared-session profile inspection, native timed lease, bounded manual commissioning and executable durable handoff/rollback; exact published package, real SQL/SQLite, platform CI and private read-only shadow passed. Physical commissioning remains open."
     },
     {
@@ -370,7 +371,8 @@
         "docs/verification/beta6-release.md",
         "docs/verification/physical-acceptance-preparation.md",
         "docs/verification/manual-commissioning-coordinator.md",
-        "docs/verification/beta7-release.md"
+        "docs/verification/beta7-release.md",
+        "docs/verification/passive-recovery.md"
       ],
       "openChecks": [
         "Commission constant fallback profiles and obtain target/profile/member/timezone-bound physical expiry, shared deadline, App priority, failure, window and cloud-traffic evidence.",
@@ -378,7 +380,7 @@
         "Physical feedback, exclusive writer handoff preserving newer manual wishes and rollback acceptance."
       ],
       "commit": "9399e491967c8780ca1bb64c9e82ad8d8f10fbee",
-      "updatedAt": "2026-11-18T23:18:38.995454+01:00",
+      "updatedAt": "2026-11-29T15:23:24.994Z",
       "correctionSummary": "Sanitized shared-session read diagnostics, provider minimum wait pacing and closed-host late-reply fencing; private read-only backend hook prepared but not deployed."
     },
     {
@@ -508,11 +510,12 @@
       "evidence": [
         "docs/verification/AP-15.md",
         "docs/verification/policy-parity-corrections.md",
-        "docs/verification/beta4-release.md"
+        "docs/verification/beta4-release.md",
+        "docs/verification/passive-recovery.md"
       ],
       "openChecks": [],
       "commit": "577a660adb1f073e3e0d68c96e100635ddd0e0af",
-      "updatedAt": "2026-11-09T11:52:19.845Z",
+      "updatedAt": "2026-11-29T15:23:24.994Z",
       "correctionSummary": "Published Beta 4: read-evidence freshness, continuous quiet/manual handling, configurable rule parity and bounded report-time corrections; exact artifact passed isolated tests. Physical/backend acceptance remains separate."
     },
     {
@@ -747,11 +750,12 @@
         "docs/verification/manual-commissioning-coordinator.md",
         "docs/verification/beta7-release.md",
         "docs/verification/guided-setup.md",
-        "docs/verification/shutdown-correction.md"
+        "docs/verification/shutdown-correction.md",
+        "docs/verification/passive-recovery.md"
       ],
       "openChecks": [],
       "commit": "9399e491967c8780ca1bb64c9e82ad8d8f10fbee",
-      "updatedAt": "2026-11-22T23:14:50.469Z",
+      "updatedAt": "2026-11-29T15:23:24.994Z",
       "correctionSummary": "217 TypeScript checks, 14 Admin and four compiled-entry contracts, 59 package checks and isolated shutdown/restart regressions passed. Hard-stop deadline defect reproduced and corrected; historical per-call latency and physical acceptance remain separate."
     },
     {
@@ -828,15 +832,16 @@
         "docs/verification/beta9-release.md",
         "docs/verification/beta9-readonly-installation.md",
         "docs/verification/beta9-longterm-readonly.md",
-        "docs/verification/beta10-readonly-installation.md"
+        "docs/verification/beta10-readonly-installation.md",
+        "docs/verification/passive-recovery.md"
       ],
       "openChecks": [
         "Commission constant fallback profiles and obtain target/profile/member/timezone-bound physical expiry, shared deadline, App priority, failure, window and cloud-traffic evidence.",
-        "Preserve source-only Beta-9 operation; resolve remaining optional sources and two invalid Hue projections, then complete a new unchanged 24-hour stability observation. No actor ownership transfer is accepted.",
+        "Preserve source-only operation. Install the tested post-Beta-10 correction, corrected context routing and scoped passive receipt producer in a separately authorized maintenance window; resolve remaining optional sources and complete a new unchanged 24-hour observation. No actor handoff is accepted.",
         "Physical feedback, complete exclusive writer handoff preserving newer human wishes and original deadlines, and rollback acceptance."
       ],
       "commit": "9399e491967c8780ca1bb64c9e82ad8d8f10fbee",
-      "updatedAt": "2026-11-22T21:14:46.696Z",
+      "updatedAt": "2026-11-29T15:23:24.994Z",
       "correctionSummary": "Published Beta 8 remains unchanged. Actual 24-hour source-only diagnosis completed without collection gaps/errors; rate limiting, post-maintenance read-host integrity mismatch and intermittent private context evidence prevent unchanged-stand stability acceptance. Physical handoff and rollback acceptance remain open; the observer issued no actuator command, house-rule change or existing-service restart.",
       "privateBindingVerification": {
         "implementationStatus": "implemented",
@@ -2302,6 +2307,53 @@
       "ciJobsPassed": 7,
       "ciRunId": 45082437189,
       "testedSourceCommit": "6c1bbf2c533f43e716d405f765dc2572b05be3b9"
+    },
+    {
+      "id": "passive-freshness-light-recovery-2026-11-29",
+      "status": "verified",
+      "implementationStatus": "implemented",
+      "verificationStatus": "passed",
+      "evidence": "docs/verification/passive-recovery.md",
+      "checks": {
+        "build": true,
+        "typecheck": true,
+        "lint": true,
+        "unitTypeScriptTests": 241,
+        "adminAndEntryContracts": 18,
+        "packageChecks": 59,
+        "isolatedControllerChecks": 4,
+        "privateAnonymizedReaderAndBridgeChecks": 27,
+        "contextFileReplayValidFields": 14,
+        "contextFileReplayTotalFields": 14,
+        "contextFileReplayValidConnectionOutputs": 18,
+        "contextFileReplayTotalConnectionOutputs": 18,
+        "privateReceiptInputBindings": 59,
+        "batchWritesPerExistingResponseMaximum": 1,
+        "originalInputFilesPreserved": true,
+        "privateSourceOnlyDraftValidated": true,
+        "publicContentReview": true,
+        "localDevelopmentCandidateNpmInstalled": true,
+        "frozenCandidateControllerChecks": 4,
+        "identicalInstalledRuntimeAdminFiles": 145
+      },
+      "liveCodeUpdated": false,
+      "privateReaderInstalled": false,
+      "passiveReceiptProducerInstalled": false,
+      "existingServiceRestartsByTask": 0,
+      "additionalCloudRequests": 0,
+      "actorCommands": 0,
+      "houseRuleChanges": 0,
+      "independentlyChangedHeatingWorkerObserved": true,
+      "heatingWorkerRestartCauseProven": false,
+      "newReleasePublished": false,
+      "publishedBeta10Unchanged": true,
+      "new24HourAcceptance": false,
+      "physicalAcceptance": false,
+      "readyForCutover": false,
+      "ciPassed": false,
+      "ciStatus": "not-yet-run",
+      "updatedAt": "2026-11-29T15:23:24.994Z",
+      "localDevelopmentCandidateSha256": "a199d8bce5b325f049ca070fb09e44582cbd3568eef3ca4113ffb76424009236"
     }
   ],
   "releaseHistory": [

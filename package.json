@@ -60,6 +60,7 @@
     "examples/telegram-gateway.cjs",
     "docs/verification/scenarios.md",
     "docs/verification/shutdown-correction.md",
+    "docs/verification/passive-recovery.md",
     "docs/integration-sdk.de.md",
     "docs/pilot.md",
     "docs/policy-parity.md",

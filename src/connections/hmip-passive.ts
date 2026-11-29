@@ -17,6 +17,10 @@ export const hmipPassiveSchema = z.strictObject({
 	enabled: z.boolean().default(false),
 	intervalMs: z.number().int().min(1000).max(86400000).default(15000),
 	maxAgeMs: z.number().int().min(1000).max(86400000).default(180000),
+	receipts: z
+		.record(stateId, stateId)
+		.refine(v => Object.keys(v).length <= 512)
+		.optional(),
 	fields: z
 		.array(
 			z
@@ -60,7 +64,7 @@ export type HmipPassiveConfig = z.input<typeof hmipPassiveSchema>;
  */
 export function hmipPassiveConnection(input: HmipPassiveConfig): SourceConnection {
 	const config = hmipPassiveSchema.parse(input);
-	const inputs: { key: string; stateId: string }[] = [],
+	const inputs: { key: string; stateId: string; receiptStateId?: string }[] = [],
 		keys = new Map<string, string>();
 	const add = (id: string): string => {
 		if (!id.startsWith(`${config.backend}.`)) {
@@ -70,7 +74,11 @@ export function hmipPassiveConnection(input: HmipPassiveConfig): SourceConnectio
 		if (!key) {
 			key = `input${keys.size}`;
 			keys.set(id, key);
-			inputs.push({ key, stateId: id });
+			const receiptStateId = config.receipts?.[id];
+			if (receiptStateId && !receiptStateId.startsWith(`${config.backend}.adaptivehomeEvidence.`)) {
+				throw Error('hmip_passive_receipt_scope');
+			}
+			inputs.push({ key, stateId: id, ...(receiptStateId ? { receiptStateId } : {}) });
 		}
 		return key;
 	};
@@ -118,6 +126,9 @@ export function hmipPassiveConnection(input: HmipPassiveConfig): SourceConnectio
 			],
 		};
 	});
+	if (Object.keys(config.receipts ?? {}).some(id => !keys.has(id))) {
+		throw Error('hmip_passive_unused_receipt');
+	}
 	return connectionSchema.parse({
 		id: config.id,
 		enabled: config.enabled,

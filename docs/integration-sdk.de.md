@@ -85,3 +85,31 @@ Gültigkeitszeit/Minimum/Maximum. Eigene Konfigurationen müssen diese Reihenfol
 einhalten. Die älteste ausgewählte Bestätigung bleibt erhalten; ein Zeitfensterwechsel
 erzeugt keinen neuen Messbeleg. Stille Änderungen, rückwärts laufende oder zukünftige
 Empfangszeiten werden nicht als gültig übernommen.
+
+## Zusätzliche passive Nachweise nach Beta 10
+
+Ein unveränderter Messwert kann alt aussehen, obwohl der Herstelleradapter ihn
+erneut empfangen hat. `attachHmipEvidence` beobachtet ausschließlich ohnehin
+erfolgende `home/getCurrentState`-Antworten der vorhandenen Sitzung. Die
+Registrierung, das Lesen des Caches und Fehler lösen keine Anfrage aus.
+Ein Empfangsbeleg gilt nur für genau den ausgewählten Datenpunkt, seinen Wert
+und seine gespeicherte Version. Widersprüchliche oder fehlende Werte bleiben
+gesperrt; Mess- und Aktorzustände werden nicht überschrieben.
+
+`hmipBatchReceiptId` liefert den Metadaten-Datenpunkt. Die optionale
+`receipts`-Zuordnung von `hmipPassiveConnection` bindet jeden Mess- und
+Identitätswert ausdrücklich daran. Eine Antwort erzeugt höchstens einen
+gebündelten Metadaten-Eintrag. Der ursprüngliche Empfangszeitpunkt bleibt
+erhalten; erneutes Cache-Lesen und Verbindungsstatus verlängern keine Frist.
+Das [SDK-Beispiel](integration-sdk.md) beschreibt Registrierung und Lebenszyklus.
+Die Einbindung in den Herstellerprozess muss gezielt vorbereitet und später
+installiert werden. Sie erfolgt nicht automatisch durch die Konfiguration.
+
+`passiveFileContext` ergänzt einen separat betriebenen Dateileser um Anwesenheit,
+einzeln belegte Personenscans, Lichtsignatur, Raumnutzung und Kalender. Gültige
+Abwesenheit benötigt einen erfolgreichen vorhandenen Scan. Fehlende Daten
+bedeuten unbekannt. Kalenderabruf, Scan und Quellenbericht behalten ihre eigenen
+Zeitstempel. Der Dateileser muss zusammenpassende Zustands-/Berichtsstände
+prüfen und seine Eingabeverzeichnisse ausschließlich lesend einbinden.
+Die [Prüfnachweise](verification/passive-recovery.md) unterscheiden Vorbereitung,
+isolierten Test und noch ausstehenden Einbau.

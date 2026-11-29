@@ -1,18 +1,12 @@
 import type { FunctionConfig } from '../model/contracts';
 import type { PolicyContext, PolicyDecision, PolicyMemory } from './policy';
 import { noAction } from './policy';
+import { lightingRecovery } from './lighting-recovery';
 export function lightingDecision(fn: FunctionConfig, ctx: PolicyContext, memory: PolicyMemory): PolicyDecision {
 	if (fn.operatingMode !== 'demand') {
 		return noAction('no_matching_rule', 'No configured lighting rule currently applies');
 	}
 	const motion = ctx.inputs.motion;
-	if (ctx.owns && ctx.actual?.quality !== 'valid') {
-		delete memory.commandId;
-		delete memory.quietSince;
-		delete memory.lastMotion;
-		memory.baselineAt = ctx.now;
-		return noAction('actuator_unavailable', 'Automatic ownership discarded after loss of actuator evidence');
-	}
 	const illuminance = ctx.inputs.lux;
 	if (illuminance?.quality === 'valid' && typeof illuminance.value === 'number') {
 		if (illuminance.value < (fn.parameters.luxThreshold ?? 100)) {
@@ -25,6 +19,10 @@ export function lightingDecision(fn: FunctionConfig, ctx: PolicyContext, memory:
 		memory.lastEvaluation !== undefined &&
 		(ctx.now < memory.lastEvaluation || ctx.now - memory.lastEvaluation > (fn.behavior?.continuityMs ?? 30000));
 	memory.lastEvaluation = ctx.now;
+	const recovery = lightingRecovery(fn, ctx, memory, gap);
+	if (recovery) {
+		return recovery;
+	}
 	if (gap || !motion || motion.quality !== 'valid' || typeof motion.value !== 'boolean') {
 		delete memory.quietSince;
 		delete memory.lastMotion;
@@ -70,6 +68,9 @@ export function lightingDecision(fn: FunctionConfig, ctx: PolicyContext, memory:
 		};
 	}
 	if (!fresh) {
+		if (memory.lightOwnerLoss && ctx.actual?.value !== false && ctx.actual?.value !== 0) {
+			return noAction(memory.lightOwnerLoss, 'The unverified automatic light lease needs review');
+		}
 		return noAction('no_new_motion', 'No new movement since this runtime started');
 	}
 	if (ctx.actual?.quality !== 'valid') {

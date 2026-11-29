@@ -7,6 +7,7 @@ import { windowMatches } from '../config/schedule';
 import { createHash } from 'node:crypto';
 import { calendarAvailable, type CalendarRead } from '../context/read-observer';
 import { backendReadDocument, ReadBackoff, type ReadDiagnostic } from './read-errors';
+import { passiveReceiptTime } from './passive-receipt';
 
 export function select(document: unknown, path: (string | number)[]): unknown {
 	let current = document;
@@ -282,6 +283,13 @@ export class SourceConnections {
 						// Refresh runs in the background; this bounded wait never suspends independent functions.
 						data = backendReadDocument(await deadline(this.port.readBackend(c.backend), 20000));
 					} else if (c.kind === 'state-map') {
+						const receiptReads = new Map<string, Promise<StateValue | null>>();
+						const receipt = (id: string): Promise<StateValue | null> => {
+							if (!receiptReads.has(id)) {
+								receiptReads.set(id, deadline(this.port.readState(id), 5000));
+							}
+							return receiptReads.get(id)!;
+						};
 						const document: Record<string, Record<string, unknown>> = {
 							values: {},
 							timestamps: {},
@@ -291,15 +299,25 @@ export class SourceConnections {
 						await Promise.all(
 							c.inputs.map(async input => {
 								const state = await deadline(this.port.readState(input.stateId), 5000);
+								const receiptAt = input.receiptStateId
+									? passiveReceiptTime(
+											input.stateId,
+											state,
+											await receipt(input.receiptStateId),
+											this.now(),
+										)
+									: state?.ts;
 								const valid =
 									!!state?.ack &&
 									!state.q &&
 									Number.isFinite(state.ts) &&
 									state.ts >= 0 &&
-									state.ts <= this.now();
+									state.ts <= this.now() &&
+									receiptAt !== null &&
+									receiptAt !== undefined;
 								document.valid[input.key] = valid;
 								document.values[input.key] = valid ? state.val : null;
-								document.timestamps[input.key] = valid ? state.ts : null;
+								document.timestamps[input.key] = valid ? receiptAt : null;
 								document.changedAt[input.key] = valid ? (state.lc ?? state.ts) : null;
 							}),
 						);

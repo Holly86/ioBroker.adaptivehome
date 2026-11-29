@@ -57,8 +57,22 @@ treating ordinary cross-process clock jitter as a device outage.
 age of the unchanged motion event, provided fresh read evidence remains valid.
 The runtime must observe continuous quiet. A gap longer than
 `behavior.continuityMs` (default 30 seconds), unavailable motion, or lost
-actuator evidence discards automatic ownership. No old timer is replayed after
-restart, revision activation, or reconnection.
+actuator evidence discards accumulated quiet time. In the development source
+after Beta 10, a confirmed own ON can retain a bounded recovery lease in the
+same runtime generation. `behavior.maxRecoveryGapMs` defaults to 120 seconds
+and accepts 1–300 seconds. The deadline starts at the last healthy witness;
+failed reads cannot extend it. Fresh power and every declared manual signature
+and event must confirm unchanged values, source identities and change markers.
+Recovery starts a complete new quiet period, including a configured twenty-minute
+period. New motion resets it again.
+
+Missing history, changed evidence, a newer manual wish or an expired lease blocks
+automatic OFF. Status reports `light_recovery_waiting`, `light_recovery_resumed`,
+`light_recovery_changed`, `light_recovery_evidence_missing` or
+`light_recovery_expired`; unresolved loss remains visible as an incident. A cached
+ON alone cannot recover ownership. No old timer is replayed after restart or
+revision activation. Hidden manual events without any observable change history
+cannot be certified. See [recovery verification](verification/passive-recovery.md).
 
 `luxThreshold` is a strict ON threshold. Optional `luxRearmAbove` supplies
 hysteresis; values inside the band do not authorize a new ON. Illumination from

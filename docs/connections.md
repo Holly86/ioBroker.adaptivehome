@@ -555,3 +555,46 @@ still has at most one pending read. Refresh remains in the background so a slow
 backend does not suspend independent functions. HTTP/file source limits remain
 unchanged. An unanswered request is still bounded and produces invalid evidence,
 sanitized diagnostics and paced recovery rather than a synthetic successful read.
+
+## Passive evidence in development source after Beta 10
+
+Some manufacturer adapters receive complete responses but publish only changed
+values. The original state timestamp then cannot prove that an unchanged value
+was received again. An optional `state-map` input `receiptStateId` selects a
+separate, confirmed receipt for the exact input ID, value and state timestamp.
+The consumer accepts `adaptivehome.passive-receipt.v1` or its bounded batch
+variant `adaptivehome.passive-receipt-batch.v1`. The receipt's `receivedAt` is
+the original response time, never the local cache-read time. Future, mismatched,
+duplicate, unconfirmed or expired evidence remains invalid. The state change
+time (`lc`) remains separate from this verification time.
+
+For HmIP, `hmipPassiveConnection` accepts an optional `receipts` map. Every selected
+measurement and identity guard needs its own exact entry in a batch; a connection
+heartbeat does not verify them. `attachHmipEvidence` observes calls already made
+through an existing manufacturer's `callRestApi`, only for `home/getCurrentState`.
+It never invokes that API on registration, drain, cache read or failure. Ordinary
+requests, shared cooldown, return values and errors remain with the existing
+owner. Only explicitly selected canonical group/device fields can be observed.
+The cached value/version must predate the request and match the received value.
+Changed or missing fields are omitted from the replacement batch, revoking their
+previous proof. No cached manufacturer state is overwritten.
+
+A response emits at most one bounded metadata batch for up to 512 inputs. There
+is at most one active publication and one coalesced pending response; stale
+responses and closed registrations cannot start another publication. The port
+must publish only read-only metadata under the selected backend's
+`adaptivehomeEvidence` namespace. The source reads a shared batch once per
+connection refresh. Registration is a maintained backend integration step; the
+adapter does not install a foreign-module patch automatically. Leave receipt
+bindings disabled until that producer is available. Repeated cache reads cannot
+replace it. See [SDK integration](integration-sdk.md).
+
+`passiveFileContext` is a pure file-snapshot projection for a separately maintained
+reader. It can preserve debounced household presence, independently verified
+per-person scans (including valid absence), light signatures, room use and a
+complete calendar. Each field retains its original evidence dates. The reader
+must first verify matching state/report generations and reject handoff states.
+Missing or stale data becomes unknown; file mtime and reader uptime never renew
+proofs. Stop the retired producer; route consumers to the prepared reader's one
+output. Input files remain read-only. This helper creates no scans, calendar
+fetches, cloud sessions or background service.

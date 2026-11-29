@@ -2,6 +2,13 @@ import type { FunctionConfig, Observation, Scalar } from '../model/contracts';
 import { ruleTimeMatches } from '../config/schedule';
 import { conditionMatches } from '../execution/conditions';
 export interface PolicyMemory {
+	lightEvidence?: {
+		commandId: string;
+		at: number;
+		markers: Record<string, { sourceId: string; value: Scalar | null; changedAt: number; eventAt?: number }>;
+	};
+	lightRecoverySince?: number;
+	lightOwnerLoss?: string;
 	lastMotion?: number;
 	quietSince?: number;
 	consumedMotion?: number;
