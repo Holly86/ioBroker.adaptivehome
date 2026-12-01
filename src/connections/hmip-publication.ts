@@ -10,7 +10,10 @@ const fieldSchema = z.strictObject({
 		.array(z.union([z.string().min(1).max(128), z.number().int().nonnegative()]))
 		.min(3)
 		.max(16),
+	// Explicit maintained-publisher contract; never infer units from the cached value.
+	publicationValue: z.enum(['identity', 'fractionToPercent']).default('identity'),
 });
+export type HmipPublicationField = z.input<typeof fieldSchema>;
 type Entry = z.infer<typeof passivePublicationBatchSchema>['states'][number];
 type Candidate = { stateId: string; token: number; value: unknown };
 export interface HmipPublication {
@@ -51,7 +54,19 @@ export function createHmipPublicationEvidence(
 		) {
 			throw Error('hmip_publication_scope');
 		}
+		if (
+			f.publicationValue === 'fractionToPercent' &&
+			!(
+				f.path.length === 5 &&
+				f.path[0] === 'devices' &&
+				f.path[2] === 'functionalChannels' &&
+				f.path[4] === 'valvePosition'
+			)
+		) {
+			throw Error('hmip_publication_value_scope');
+		}
 	}
+	const percentFields = new Set(selected.filter(f => f.publicationValue === 'fractionToPercent').map(f => f.stateId));
 
 	const session = randomUUID(),
 		proofs = new Map<string, Entry>(),
@@ -144,11 +159,16 @@ export function createHmipPublicationEvidence(
 			}
 			proofs.delete(v.stateId);
 			// Only scalar selected fields are retained; never store the complete home/event document.
+			const value = percentFields.has(v.stateId)
+				? typeof v.value === 'number' && Number.isFinite(v.value) && v.value >= 0 && v.value <= 1
+					? v.value * 100
+					: undefined
+				: v.value;
 			const scalar =
-				typeof v.value === 'boolean' ||
-				(typeof v.value === 'string' && v.value.length <= 512) ||
-				(typeof v.value === 'number' && Number.isFinite(v.value));
-			return { stateId: v.stateId, token: id, value: scalar ? v.value : undefined };
+				typeof value === 'boolean' ||
+				(typeof value === 'string' && value.length <= 512) ||
+				(typeof value === 'number' && Number.isFinite(value));
+			return { stateId: v.stateId, token: id, value: scalar ? value : undefined };
 		});
 		if (tickets.size >= 64) {
 			tickets.delete(tickets.keys().next().value!);

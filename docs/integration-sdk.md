@@ -151,4 +151,54 @@ observed response, with `ack: true` and a read-only object. It must never write 
 measurement, setpoint or actuator state. Create the metadata object once; do not
 recreate objects per input/response. Registration itself must cause zero API calls.
 Do not run a timer to call the wrapped API. Supply every identity guard required
-by the connection, preserving exact raw values/units and state timestamps.
+by the connection, preserving provenance and exact published cache values/versions.
+
+## Explicit valve publication mapping (development after Beta 12)
+
+Selected `HmipPublicationField` entries accept `publicationValue`, defaulting to
+`identity` for existing hosts. Use `fractionToPercent` only when the maintained
+manufacturer publisher is verified to multiply a raw device valve position by
+100 before publishing it. Pin that publisher implementation/version, including
+its channel-state conversion definition. Do not select a mode by inspecting the
+cache magnitude, and do not infer conversion from a nonzero cached value.
+
+```js
+const stateId = 'hmip.9.devices.example-valve.channels.1.valvePosition';
+const fields = [{
+    stateId, path: hmipEvidencePath('hmip.9', stateId),
+    publicationValue: 'fractionToPercent',
+}];
+const observer = createHmipPublicationEvidence('hmip.9', fields, receiptPort);
+```
+
+This opt-in is restricted to canonical **device** `valvePosition` selectors.
+Only finite raw numbers in `[0, 1]` are converted. The collector compares the
+exact multiplication result with the acknowledged published cache value; it
+does not round, clamp, copy an unmatched cache value or apply the conversion
+twice. Partial/full publication ordering, missing/invalid-value revocation,
+cache versions and receipt times retain their previous guarantees. The receipt
+stores the published percent value. A downstream `hmipPassiveConnection` that
+needs a fraction can explicitly use `scale: 0.01`; that separate consumer mapping
+does not certify receipt provenance. Groups and already-normalized publishers
+keep the default identity mapping. A pre-correction SDK rejects the new option;
+prepare a compatible host/SDK and install it only in an authorized maintenance.
+
+## Reviewing passive freshness requirements
+
+The default 180-second requirement is an acceptance budget, not a promise that a
+manufacturer publishes every field within that period. Review field receipt
+times separately from metadata-state writes, cache reads and online heartbeats.
+Repeated samples of one receipt are one observation. Keep sessions separate;
+missing/mismatched receipts cannot establish the cadence of a silent device.
+Sparse sampling can miss intermediate publications and cannot establish a
+guaranteed maximum interval from a short run.
+
+Separate measurements (temperature, humidity, valve position), contacts and
+settings (setpoint/profile) in the review. Settings or closed contacts may be
+quiet while unchanged; their last reported value is not a new measurement.
+Reachability/identity guards must be considered separately, rather than borrowing
+the age of a fresh value from another entity. When different justified age budgets
+are needed, compile separate passive connections with explicit `maxAgeMs` values.
+No connection budget changes automatically from observed averages or maxima.
+Keep unsupported control paths blocked until their required evidence contract
+is established. See the [normalization/freshness checks](verification/hmip-percent-freshness.md).

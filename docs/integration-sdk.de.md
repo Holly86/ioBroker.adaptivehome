@@ -131,3 +131,30 @@ geräteseitig installiert und physisch geprüft sein. Ein nach Neustart beobacht
 EIN begründet keine automatische Zuständigkeit; alte Befehle werden nicht abgespielt.
 Die vollständigen Verträge stehen in [Integration SDK](integration-sdk.md) und
 [Regelverhalten](policy-parity.md).
+
+## Ventil-Prozentwerte und Frischeprüfung nach Beta 12
+
+`HmipPublicationField.publicationValue` ist standardmäßig `identity`. Die neue,
+ausdrückliche Auswahl `fractionToPercent` gilt ausschließlich für kanonische
+Geräte-Ventilpositionen. Sie multipliziert einen endlichen Rohwert von 0 bis 1
+mit 100 und verlangt danach den exakten bestätigten ioBroker-Prozentwert samt
+passender Zustandsversion. Kein Runden, Abschneiden oder Übernehmen eines
+unpassenden Cache-Wertes. Die Umrechnung der Herstellerpublikation muss vorher
+geprüft und einschließlich ihrer Kanaldefinition versionsgebunden abgesichert
+sein. Bereits anders veröffentlichende Hersteller behalten `identity`.
+
+Der Beleg enthält den veröffentlichten Prozentwert. Eine Verbraucherverbindung
+kann diesen mit `scale: 0.01` wieder als Anteil lesen; das ersetzt keinen
+Herstellerbeleg. Das vollständige Beispiel steht im [englischen SDK-Vertrag](integration-sdk.md).
+Die Erweiterung ist eine Entwicklungskorrektur; sie installiert sich nicht selbst
+in einen laufenden Herstelleradapter.
+
+Die Dreiminutenfrist ist eine Anforderung und kein zugesichertes Push-Intervall.
+Messwerte, Kontakte, Einstellungen und Erreichbarkeitsnachweise getrennt prüfen.
+Nur neue feldbezogene Empfangszeiten zählen als Meldung; wiederholtes Cache-Lesen,
+Metadaten-Schreiben und Online-Status erzeugen keine Frische. Kurze Beobachtungen
+und dazwischen möglicherweise übersprungene Meldungen liefern keine garantierte
+obere Intervallgrenze. Unterschiedliche begründete Fristen können über getrennte
+passive Verbindungen mit ausdrücklich gesetztem `maxAgeMs` vorbereitet werden.
+Es gibt keine automatische Fristverlängerung. Die [Prüfung und ihre Grenzen](verification/hmip-percent-freshness.md)
+unterscheiden Softwarekorrektur, Entwurf und unveränderte laufende Installation.
