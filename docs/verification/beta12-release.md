@@ -47,3 +47,54 @@ are prohibited; use its next otherwise-planned start and keep missing proof visi
 Physical timer behavior, heating expiry/App priority, exclusive handoff/rollback
 and a new uninterrupted 24-hour acceptance remain separate requirements. No full
 production cutover is implied by installing this release in read/shadow mode.
+
+## Published artifact verification (2026-12-01)
+
+[GitHub prerelease](https://github.com/Holly86/ioBroker.adaptivehome/releases/tag/v0.1.0-beta.12)
+contains the installable archive and `SHA256SUMS.txt`. Its source/tag commit is
+`07c343c8e769407914ec2293023cca7bc6387ecf`; the archive SHA-256 is
+`5800b33ec34e6cee0c73de327985e67eb436788729816005742732326fa76f4f`.
+The published download is byte-identical to the frozen, tested archive.
+All eleven preceding releases, assets and tag references were preserved.
+
+Both [source CI](https://github.com/Holly86/ioBroker.adaptivehome/actions/runs/46701237591)
+and [tag CI](https://github.com/Holly86/ioBroker.adaptivehome/actions/runs/46703074101)
+passed all seven jobs. Local build, type checking and lint passed, together with
+262 TypeScript tests, 18 Admin/entry contracts and 59 package checks.
+
+The frozen archive passed 23 checks in a real isolated js-controller 7.2.5,
+including a complete five-minute quiet interval, SQLite logging and English/German
+Admin browser flows. A second isolated installation of the public download passed
+six selected controller/browser/source-only checks. In both installations, all
+149 runtime/Admin files matched the archive. Private anonymous preparation passed
+88 complete-rule scenarios, nine passive-loader checks, nine installer/recovery
+checks and five deferred-loader compare-and-swap/rollback checks.
+
+These are software and isolated installation results. The release does not claim
+npm publication, ioBroker catalog acceptance or physical hardware acceptance.
+
+## Bounded private read/shadow installation
+
+The published archive was installed with one own-adapter restart. All 180 package
+files and 23 uploaded Admin files matched. Active configuration revision 12 and
+its hash remained unchanged: zero functions, scenes, native transports and actuator
+write bindings; commissioning and SQL logging stayed disabled. A fresh scoped
+backup was restored and checked on a separate PC before installation.
+
+The five-minute observation completed 21 samples in 301796 ms without
+connection errors or commands. All fourteen context fields were valid in 21
+samples. Current local-input replay accepted weather, four operator, three presence,
+two calendar and nine handoff-context outputs. At a separate source snapshot, 74 of
+105 optional fields were valid, 30 stale and one unavailable. Valid counts ranged
+from 62 to 74 during observation. Installation did not renew stale values.
+
+The manufacturer process/source/guard hashes, all other adapter instance settings
+and processes, 119 protected house files and four existing service lifecycles were
+preserved. Only the passive startup trampoline was replaced on disk. Its tested
+producer is staged for the next otherwise-planned manufacturer start and remains
+inactive in the current process. HmIP independent receipts consequently remain
+0/39; raw cache freshness does not replace those receipts. The installation initiated
+no additional cloud request; existing house services continued ordinary traffic.
+The isolated-tested rollback restores the old trampoline
+before the old consumer and refuses changed manufacturer processes or newer
+configuration/file state. No production rollback or 24-hour acceptance was run.
