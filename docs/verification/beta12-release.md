@@ -4,6 +4,9 @@ Version `0.1.0-beta.12` includes the [passive publication corrections](passive-p
 Earlier release tags and archives remain unchanged. GitHub prerelease distribution
 is separate from npm publication and ioBroker latest/stable catalog acceptance.
 
+Later follow-up: [passive HmIP activation and remaining gaps](beta12-hmip-activation.md).
+The installation measurements below describe the state before that authorized restart.
+
 ## Behavior
 
 The SDK can observe the existing initial reply before home initialization and
