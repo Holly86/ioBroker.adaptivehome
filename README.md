@@ -5,6 +5,12 @@ air quality, scheduled equipment and continuous minimum service. Start with one 
 learning up to an automatic observe → learn → plan → execute → check effect → rollback cycle.
 No language model, notification account, Node-RED or separate web app is required.
 
+**0.1.0-beta.12** captures existing HmIP initial replies and push publications,
+retaining per-field receipt times without extra manufacturer polling. Independent
+motion lighting can preserve quiet-time OFF when an optional departure source fails.
+Restart protection is a review contract; no physical timer driver or actor handoff
+is enabled. See [Beta 12 verification](docs/verification/beta12-release.md).
+
 **0.1.0-beta.11** includes interactive instance settings, bounded shutdown,
 recoverable automatic light leases and passive context/HmIP freshness evidence.
 Existing manufacturer responses can confirm unchanged values without extra requests.
@@ -56,7 +62,7 @@ Tested locally: Node 24.22.1, controller 7.2.5, Admin 8.3.11 on Windows.
 Download the release's `.tgz` and `SHA256SUMS.txt`. Verify its checksum, then run in the ioBroker directory:
 
 ```sh
-npm install ./iobroker.adaptivehome-0.1.0-beta.11.tgz
+npm install ./iobroker.adaptivehome-0.1.0-beta.12.tgz
 iobroker upload adaptivehome
 iobroker add adaptivehome --enabled
 ```
@@ -136,6 +142,14 @@ Meter readings, power integration and estimates have distinct labels and coverag
 household energy-saving claim is made.
 
 ## Changelog
+
+### 0.1.0-beta.12
+
+* Observe existing initial/push publications without polling and bind per-field receipts to exact cache versions.
+* Preserve later push fields against delayed full replies and separate receipt from publication time.
+* Keep independent motion ownership during optional departure-source outages using explicit configuration.
+* Prepare restart protection through a review-only independent-expiry contract; do not adopt unknown ON or replay old commands.
+* Keep loader installation, hardware expiry/manual-priority checks and actor handoff separate.
 
 ### 0.1.0-beta.11
 
