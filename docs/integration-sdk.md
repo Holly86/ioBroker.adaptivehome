@@ -85,6 +85,67 @@ const connection = hmipPassiveConnection({
 // Lifecycle: observer.close(); await observer.drain();
 ```
 
+## Passive initial and push publications (development after Beta 11)
+
+`createHmipPublicationEvidence(backend, fields, receiptPort, clock?)` observes
+publications supplied by a maintained host. Register it **before** the ordinary
+initial request begins, even when `api.home` does not yet exist. There is no API,
+socket or request method on this observer. Installing the public adapter alone
+does not register it inside a manufacturer backend.
+
+```js
+const { createHmipPublicationEvidence, hmipEvidencePath } = require('iobroker.adaptivehome/sdk');
+const stateId = 'hmip.9.groups.example-room.actualTemperature';
+const evidence = createHmipPublicationEvidence('hmip.9',
+    [{ stateId, path: hmipEvidencePath('hmip.9', stateId) }], receiptPort);
+// Immediately before the manufacturer's existing request is dispatched (this starts no request):
+const pending = evidence.beginSnapshot();
+// When that existing reply arrives, before publishing its ioBroker states:
+const initial = pending.received(existingReply);
+// After the manufacturer's existing state publisher successfully completes:
+void initial.applied();
+// On failure use pending.cancel()/initial.cancel(); never retry the manufacturer's request here.
+// For an existing GROUP_CHANGED/DEVICE_CHANGED publication, use the same lifecycle:
+const change = evidence.event(existingEvent);
+// After its existing publisher completes: void change?.applied();
+// Test/shutdown observation: await evidence.drain(); evidence.close();
+```
+
+The host must discard replies from superseded requests. The request marker also
+prevents a delayed full reply from replacing fields received in intervening pushes.
+`snapshot(document)` is available for hosts that already enforce request ordering;
+marking the existing request with `beginSnapshot()` is preferred.
+The host must preserve the original publisher's receiver, arguments, result,
+promise and errors. Its optional evidence work must not delay or reject that
+publisher. Do not fetch a cached home to seed this observer after attachment.
+Run only one receipt publisher per backend; do not co-register the older REST
+observer on the same metadata state.
+`snapshot` and `event` copy only selected scalar fields, not complete home data.
+`event` accepts selected group/device add/change/remove events; ping/pong,
+channel events and unrelated entities certify nothing. A full snapshot replaces
+coverage. A partial push preserves other fields' original dates, while removal,
+invalid received values, failed publication and superseding events revoke the
+affected proof. Incoming work is bounded to 64 request markers, 64 publication tickets and 512 fields;
+superseded work cannot overwrite newer field evidence.
+
+One coalesced metadata state, at `hmipBatchReceiptId(backend)`, uses the additive
+`adaptivehome.passive-publication-batch.v1` protocol. Each entry contains
+`stateId`, exact `stateTs`/scalar `value`, genuine `receivedAt` and `appliedAt`.
+The last date is taken when the existing state publisher completes, at most
+30 seconds after receipt. The consumer requires the exact acknowledged cache
+version/value and uses **receivedAt** for expiration. Local cache publication
+may occur after remote receipt; that difference cannot renew freshness. Old
+single/batch receipt formats remain supported. A new observer starts with an
+empty new-session batch; no old proof is imported. Close restores no old control
+queue. An already offered metadata write cannot be cancelled by this contract.
+
+The prepared private loader connects the initial publication barrier and
+existing event callback without changing installed manufacturer source files.
+Its isolated tests do not establish device support or a live installation.
+Static fields that are not received remain unknown/expire under their selected
+age limits. Do not extend those limits globally or treat connection liveness as
+a receipt merely to obtain a green dashboard.
+
 The port reads confirmed cached states and writes one JSON metadata state per
 observed response, with `ack: true` and a read-only object. It must never write a
 measurement, setpoint or actuator state. Create the metadata object once; do not

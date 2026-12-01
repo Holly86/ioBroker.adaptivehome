@@ -88,7 +88,7 @@ export function lightingDecision(fn: FunctionConfig, ctx: PolicyContext, memory:
 			return noAction('too_bright', 'The measured illuminance exceeds the configured threshold');
 		}
 	}
-	if (fn.inputs.presence && ctx.inputs.presence?.value !== true) {
+	if (fn.inputs.presence && fn.parameters.motionRequiresPresence !== 0 && ctx.inputs.presence?.value !== true) {
 		return noAction('presence_unconfirmed', 'The configured presence confirmation is missing');
 	}
 	return {

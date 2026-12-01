@@ -96,6 +96,32 @@ The core does not infer household truth from arbitrary device counts. Unknown
 presence clears the edge baseline. An explicit room manual mode can use the
 `inhibit` input. It is separate from a physical light switch event.
 
+Development after Beta 11 additionally supports numeric parameter
+`motionRequiresPresence`: `1` (also the default when omitted) requires presence
+for motion ON, preserving existing behavior. Explicit `0` permits the local
+motion/lux rule independently, while the same presence input remains available
+for `awayOff`. A missing departure source then resets house edges without
+discarding a confirmed motion lease or preventing its complete quiet-time OFF.
+Welcome/session leases still require their own context. Manual mode, inhibit,
+missing motion, actuator freshness and human priority remain authoritative.
+
+### Preparing restart protection
+
+The SDK exports `lightRestartPlanSchema` and `inspectLightRestartSafety` as a
+**review-only** contract. They do not execute commands or change runtime restart
+ownership. A future automatic ON requires an exclusive writer, a fresh OFF,
+matching configuration/identity and a hardware-verified timer installed atomically
+with ON. Its absolute maximum runtime must cover the configured hold with at most
+30 seconds margin. Controller independence, movement renewal and manual
+cancellation/replacement need physical acceptance. A separate timer write or a
+software timeout does not establish those guarantees.
+
+After restart an observed ON is never adopted. Exact existing device expiry
+readback can support observation of the original deadline, without renewal or a
+replayed OFF/ON. Unknown/manual ON, changed ownership, stale evidence and ON after
+expiry require review. The inspector always returns an empty `replayCommands`.
+No current manufacturer model is certified by these software-only checks.
+
 For a physical input whose edge is not an ON/OFF command code, select
 `manualSignals[].useActuatorValue`. Its current confirmed output determines
 manual ON/OFF; uncertain output conservatively inhibits automation. Dim/color

@@ -6,12 +6,13 @@ const { seed, preconfigure, operator, until, delay } = require('./controller-sui
 function defineReadRegressionTests({ suite }) {
 	suite('Passive HmIP through existing manufacturer states', getHarness => {
 		it('validates passive batch receipts for an unchanged old value without backend messages or device commands', async function () {
-			this.timeout(30000);
+			this.timeout(45000);
 			const h = getHarness(),
 				c = emptyConfiguration();
 			const {
 				hmipPassiveConnection,
 				attachHmipEvidence,
+				createHmipPublicationEvidence,
 				hmipBatchReceiptId,
 				hmipEvidencePath,
 			} = require('../build/integrations/sdk');
@@ -88,6 +89,7 @@ function defineReadRegressionTests({ suite }) {
 			);
 			let requests = 0,
 				commands = 0;
+			let publication;
 			const listener = (id, value) => {
 				if (id === 'messagebox.system.adapter.hmip.9') {
 					requests++;
@@ -127,8 +129,44 @@ function defineReadRegressionTests({ suite }) {
 				assert.equal(unchanged.ts, old.ts);
 				assert.equal(unchanged.lc, old.lc);
 				assert.equal((await rpc('status')).result.commands.length, 0);
+				observer.close();
+				publication = createHmipPublicationEvidence(
+					'hmip.9',
+					[{ stateId: input, path: hmipEvidencePath('hmip.9', input) }],
+					{
+						readState: id => h.states.getStateAsync(id),
+						writeReceipt: (id, val) => h.states.setStateAsync(id, { val, ack: true }),
+					},
+				);
+				const event = publication.event({
+					pushEventType: 'GROUP_CHANGED',
+					group: { id: 'example-group', actualTemperature: 22 },
+				});
+				const receivedBefore = Date.now();
+				await delay(25);
+				await h.states.setStateAsync(input, { val: 22, ack: true });
+				await delay(2);
+				await event.applied();
+				await publication.drain();
+				const batch = JSON.parse((await h.states.getStateAsync(receipt)).val);
+				assert.equal(batch.protocol, 'adaptivehome.passive-publication-batch.v1');
+				assert(batch.states[0].receivedAt <= receivedBefore);
+				assert(batch.states[0].stateTs > batch.states[0].receivedAt);
+				await until(async () => {
+					const value = (await rpc('status')).result.sources.temperature;
+					return value?.quality === 'valid' && value.value === 22;
+				}, 'existing push publication with a later cache timestamp');
+				await until(
+					async () => (await rpc('status')).result.sources.temperature?.quality !== 'valid',
+					'per-field push receipt expiration',
+				);
+				assert.equal(requests, 0);
+				assert.equal(commands, 0);
+				assert.equal(existingCalls, 2);
+				assert.equal((await rpc('status')).result.commands.length, 0);
 			} finally {
 				observer.close();
+				publication?.close();
 				h.removeListener('stateChange', listener);
 				await h.states.unsubscribeMessage('system.adapter.hmip.9');
 			}

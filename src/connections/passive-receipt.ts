@@ -18,6 +18,21 @@ export const passiveReceiptBatchSchema = z
 	})
 	.refine(r => new Set(r.states.map(s => s.stateId)).size === r.states.length);
 
+/** Push fields retain their individual arrival time, separately from cache publication. */
+export const passivePublicationBatchSchema = z
+	.strictObject({
+		protocol: z.literal('adaptivehome.passive-publication-batch.v1'),
+		session: z.string().min(1).max(128),
+		states: z
+			.array(
+				passiveReceiptSchema.omit({ protocol: true, session: true }).extend({
+					appliedAt: z.number().finite().nonnegative(),
+				}),
+			)
+			.max(512),
+	})
+	.refine(r => new Set(r.states.map(s => s.stateId)).size === r.states.length);
+
 /** Confirms this exact cached value/version, never a process heartbeat or local read time. */
 export function passiveReceiptTime(
 	id: string,
@@ -37,6 +52,20 @@ export function passiveReceiptTime(
 	}
 	try {
 		const json = JSON.parse(receipt.val);
+		if (json?.protocol === 'adaptivehome.passive-publication-batch.v1') {
+			const batch = passivePublicationBatchSchema.parse(json),
+				r = batch.states.find(s => s.stateId === id);
+			return r &&
+				r.stateTs === state.ts &&
+				r.value === state.val &&
+				r.receivedAt <= r.appliedAt &&
+				r.appliedAt - r.receivedAt <= 30000 &&
+				r.stateTs <= r.appliedAt &&
+				r.appliedAt <= receipt.ts &&
+				receipt.ts <= now
+				? r.receivedAt
+				: null;
+		}
 		const batch =
 			json?.protocol === 'adaptivehome.passive-receipt-batch.v1' ? passiveReceiptBatchSchema.parse(json) : null;
 		const entry = batch?.states.find(s => s.stateId === id);

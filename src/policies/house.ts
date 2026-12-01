@@ -31,11 +31,22 @@ export function houseDecision(
 		((behavior.awayOff || behavior.welcomeHoldMs) &&
 			(!presence || presence.quality !== 'valid' || typeof presence.value !== 'boolean'))
 	) {
+		const houseLease = memory.welcomeUntil !== undefined || memory.sessionUntil !== undefined;
 		delete memory.presence;
 		delete memory.welcomeUntil;
 		delete memory.sessionUntil;
-		delete memory.commandId;
 		memory.sessionAt = ctx.manualAt;
+		// An optional departure source cannot revoke an independent, confirmed motion lease.
+		// Welcome/session grants still lose their own authority when their context disappears.
+		if (
+			fn.kind === 'lighting' &&
+			fn.operatingMode === 'demand' &&
+			fn.parameters.motionRequiresPresence === 0 &&
+			!houseLease
+		) {
+			return undefined;
+		}
+		delete memory.commandId;
 		return noAction('house_continuity_lost', 'House event baseline reset after unavailable observations');
 	}
 	const previous = memory.presence;

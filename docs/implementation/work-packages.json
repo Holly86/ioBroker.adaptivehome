@@ -3013,5 +3013,51 @@
     "npmPublished": false,
     "verificationScope": "GitHub archive, isolated software/SQLite/browser/quiet checks and bounded read/shadow installation. Live HmIP receipt confirmation still waits for an existing full response; no request was forced.",
     "updatedAt": "2026-11-29T16:44:50.942Z"
+  },
+  "passivePublicationPreparation": {
+    "implementationStatus": "implemented",
+    "verificationStatus": "isolated_passed",
+    "evidence": "docs/verification/passive-publications.md",
+    "checks": {
+      "build": true,
+      "typecheck": true,
+      "lint": true,
+      "typeScriptTests": 262,
+      "adminAndEntryContracts": 18,
+      "packageChecks": 59,
+      "privateAnonymousPublicationChecks": 9,
+      "privateAnonymousFullDraftScenarios": 88,
+      "privateDraftFunctions": 23,
+      "realControllerCheck": 1,
+      "publicationTimeSeparateFromReceipt": true,
+      "partialPushFieldsIsolated": true,
+      "initialRequestObservedWithoutNewRequest": true,
+      "lateFullRepliesDoNotReplaceNewerPushes": true,
+      "fullQuietTimeSurvivesOptionalPresenceLoss": true,
+      "installedRuntimeAdminFilesCompared": 149,
+      "packageFiles": 179,
+      "privateFilesInPackage": 0,
+      "publicContentReview": true
+    },
+    "preparedLightRestartInspector": true,
+    "actualDeviceTimerDriverImplemented": false,
+    "deviceTimerHardwareVerified": false,
+    "privateDraftEnabled": false,
+    "productionInstalled": false,
+    "newReleasePublished": false,
+    "additionalCloudRequests": 0,
+    "actorCommands": 0,
+    "houseRuleChanges": 0,
+    "existingServiceRestarts": 0,
+    "physicalAcceptance": false,
+    "new24HourAcceptance": false,
+    "readyForCutover": false,
+    "remaining": [
+      "Publish/install the development correction only in a separately requested scoped maintenance task.",
+      "Verify naturally occurring live manufacturer receipts without forcing a request; retain honest expiry for unreceived fields.",
+      "Implement and physically verify atomic independent light expiry and renewal/manual-priority behavior before enabling restart protection.",
+      "Complete needed heating evidence, physical expiry/App priority and exclusive handoff/rollback acceptance."
+    ],
+    "updatedAt": "2026-12-01T17:01:13.673Z"
   }
 }

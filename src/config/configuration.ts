@@ -175,6 +175,12 @@ export function validateConfiguration(input: unknown, registry?: IntegrationRegi
 		) {
 			throw new Error('lux_hysteresis_range');
 		}
+		if (
+			fn.parameters.motionRequiresPresence !== undefined &&
+			![0, 1].includes(fn.parameters.motionRequiresPresence)
+		) {
+			throw Error('motion_presence_mode_invalid');
+		}
 		if (fn.climate) {
 			if (fn.kind !== 'climate' || fn.actuator.capability !== 'thermostatSetpoint') {
 				throw new Error('climate_kind');

@@ -503,7 +503,11 @@ export class SourceConnections {
 			lc,
 			ack: true,
 			q: 0,
-			...(timed && eventAt === undefined ? { [DERIVED_SOURCE_TIME]: checkedAt } : {}),
+			// A publication receipt can precede the local cache's change timestamp.
+			...((timed && eventAt === undefined) ||
+			(c.kind === 'state-map' && c.inputs.some(input => input.receiptStateId))
+				? { [DERIVED_SOURCE_TIME]: checkedAt }
+				: {}),
 		});
 		this.values.set(`${p}.verifiedAt`, { val: checkedAt, ts: checkedAt, ack: true, q: 0 });
 		if (eventAt !== undefined) {

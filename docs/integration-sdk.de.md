@@ -113,3 +113,21 @@ Zeitstempel. Der Dateileser muss zusammenpassende Zustands-/Berichtsstände
 prüfen und seine Eingabeverzeichnisse ausschließlich lesend einbinden.
 Die [Prüfnachweise](verification/passive-recovery.md) unterscheiden Vorbereitung,
 isolierten Test und noch ausstehenden Einbau.
+## Passive Veröffentlichungsnachweise nach Beta 11
+
+Das SDK ergänzt `createHmipPublicationEvidence`. Die gepflegte Herstelleranbindung
+registriert den Beobachter vor ihrer normalen Initialisierung. `beginSnapshot()`
+markiert einen ohnehin ausgeführten Abruf, `received(antwort)` dessen echte
+Antwort und `applied()` die abgeschlossene Veröffentlichung der ioBroker-Werte.
+Es wird kein zusätzlicher Abruf gestartet. Bestehende Geräte-/Gruppenereignisse
+werden mit `event(ereignis)` nach demselben Ablauf beobachtet. Ein überholter Abruf
+darf neuere Push-Werte nicht überschreiben. Empfangszeit, Veröffentlichungszeit und
+Version des exakten Datenpunkts bleiben getrennt; Teilmeldungen frischen keine
+anderen Felder auf. Der Beobachter schreibt ausschließlich begrenzte Metadaten.
+
+`inspectLightRestartSafety` bereitet eine Neustartabnahme vor und führt nichts aus.
+Eine Laufzeitbegrenzung muss zusammen mit einer neuen automatischen Einschaltung
+geräteseitig installiert und physisch geprüft sein. Ein nach Neustart beobachtetes
+EIN begründet keine automatische Zuständigkeit; alte Befehle werden nicht abgespielt.
+Die vollständigen Verträge stehen in [Integration SDK](integration-sdk.md) und
+[Regelverhalten](policy-parity.md).

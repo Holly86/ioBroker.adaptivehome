@@ -86,6 +86,8 @@ export { HmipSessionSource } from '../connections/hmip-session';
 export { hmipPassiveConnection, hmipPassiveSchema } from '../connections/hmip-passive';
 export { attachHmipEvidence, hmipReceiptId, hmipBatchReceiptId, hmipEvidencePath } from '../connections/hmip-evidence';
 export type { HmipEvidencePort } from '../connections/hmip-evidence';
+export { createHmipPublicationEvidence } from '../connections/hmip-publication';
+export type { HmipPublication, HmipPublicationEvidence } from '../connections/hmip-publication';
 export { passiveFileContext, passiveContextSchema } from '../context/passive-files';
 export type { HmipPassiveConfig } from '../connections/hmip-passive';
 export type {
@@ -135,3 +137,5 @@ export { ManualWishBridge } from '../execution/manual-wish-bridge';
 export { constantProfileRestoreRecipe } from '../execution/native-restore';
 export { dockerWriterLifecycle, ioBrokerWriterLifecycle } from '../execution/writer-lifecycle';
 export { handleHandoffControl } from '../execution/maintenance-host';
+export { inspectLightRestartSafety, lightRestartPlanSchema } from '../execution/light-restart';
+export type { LightRestartPlan, LightRestartObservation, LightRestartReview } from '../execution/light-restart';
