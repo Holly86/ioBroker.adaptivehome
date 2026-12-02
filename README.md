@@ -5,6 +5,11 @@ air quality, scheduled equipment and continuous minimum service. Start with one 
 learning up to an automatic observe → learn → plan → execute → check effect → rollback cycle.
 No language model, notification account, Node-RED or separate web app is required.
 
+**0.1.0-beta.13** certifies explicitly mapped HmIP device valve percentages against
+exact published cache values/versions. Passive receipt times and expiry remain
+unchanged; no polling or automatic actuator handoff is introduced. Manufacturer
+loader installation is separate. See [Beta 13 verification](docs/verification/beta13-release.md).
+
 **0.1.0-beta.12** captures existing HmIP initial replies and push publications,
 retaining per-field receipt times without extra manufacturer polling. Independent
 motion lighting can preserve quiet-time OFF when an optional departure source fails.
@@ -62,7 +67,7 @@ Tested locally: Node 24.22.1, controller 7.2.5, Admin 8.3.11 on Windows.
 Download the release's `.tgz` and `SHA256SUMS.txt`. Verify its checksum, then run in the ioBroker directory:
 
 ```sh
-npm install ./iobroker.adaptivehome-0.1.0-beta.12.tgz
+npm install ./iobroker.adaptivehome-0.1.0-beta.13.tgz
 iobroker upload adaptivehome
 iobroker add adaptivehome --enabled
 ```
@@ -142,6 +147,13 @@ Meter readings, power integration and estimates have distinct labels and coverag
 household energy-saving claim is made.
 
 ## Changelog
+
+### 0.1.0-beta.13
+
+* Explicitly map maintained manufacturer valve fractions to published percentages before exact receipt/cache validation.
+* Preserve identity publishers, field receipt times, invalid-value rejection and superseded-publication protection.
+* Document passive cadence limits and keep freshness budgets unchanged; quiet settings are not new measurements.
+* Keep manufacturer loader installation, physical acceptance and actuator handoff separate.
 
 ### 0.1.0-beta.12
 

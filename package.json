@@ -1,6 +1,6 @@
 {
   "name": "iobroker.adaptivehome",
-  "version": "0.1.0-beta.12",
+  "version": "0.1.0-beta.13",
   "description": "Configurable capability-based home automation with optional local learning",
   "author": {
     "name": "Holly86",
@@ -67,7 +67,10 @@
     "docs/pilot.md",
     "docs/policy-parity.md",
     "docs/connections.md",
-    "docs/verification/beta12-release.md"
+    "docs/verification/beta12-release.md",
+    "docs/verification/beta12-hmip-activation.md",
+    "docs/verification/hmip-percent-freshness.md",
+    "docs/verification/beta13-release.md"
   ],
   "scripts": {
     "prebuild": "rimraf build",

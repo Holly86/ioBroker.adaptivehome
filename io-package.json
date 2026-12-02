@@ -2,8 +2,12 @@
   "common": {
     "name": "adaptivehome",
     "stopTimeout": 3000,
-    "version": "0.1.0-beta.12",
+    "version": "0.1.0-beta.13",
     "news": {
+      "0.1.0-beta.13": {
+        "en": "Certify explicitly mapped HmIP device valve percentages against exact published cache versions. Preserve field receipt times and expiry; no additional manufacturer polling or automatic actuator handoff.",
+        "de": "Ausdrücklich zugeordnete HmIP-Geräteventile anhand exakt veröffentlichter Prozentwerte und Cache-Versionen bestätigen. Feldbezogene Empfangszeiten und Fristen erhalten; keine zusätzlichen Herstellerabfragen oder automatische Aktorübergabe."
+      },
       "0.1.0-beta.12": {
         "en": "Capture existing HmIP initial replies and push publications with per-field receipt times; keep optional presence outages from breaking independent light quiet-time OFF. Add review-only restart protection. No extra manufacturer polling or automatic actor handoff.",
         "de": "Vorhandene HmIP-Initialantworten und Push-Meldungen mit feldbezogenen Empfangsnachweisen erfassen; unabhängigen Lichtnachlauf bei Ausfall optionaler Anwesenheit erhalten. Neustartabsicherung als Prüfvertrag vorbereiten. Keine zusätzlichen Herstellerabfragen oder automatische Aktorübergabe."

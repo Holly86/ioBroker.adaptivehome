@@ -4,6 +4,143 @@ const { contextProfiles } = require('../build/integrations/context-profiles');
 const { seed, preconfigure, operator, until, delay } = require('./controller-suite.cjs');
 
 function defineReadRegressionTests({ suite }) {
+	suite('Mapped HmIP percent publications through actual controller', getHarness => {
+		it('accepts exact published valve percentages, rejects mismatches and expires without manufacturer messages', async function () {
+			this.timeout(45000);
+			const h = getHarness(),
+				c = emptyConfiguration();
+			const {
+				hmipPassiveConnection,
+				createHmipPublicationEvidence,
+				hmipBatchReceiptId,
+				hmipEvidencePath,
+			} = require('../build/integrations/sdk');
+			const input = 'hmip.42.devices.example.channels.1.valvePosition',
+				link = 'hmip.42.info.connection',
+				receipt = hmipBatchReceiptId('hmip.42');
+			c.connections = [
+				hmipPassiveConnection({
+					id: 'percent',
+					backend: 'hmip.42',
+					enabled: true,
+					intervalMs: 1000,
+					maxAgeMs: 5000,
+					receipts: { [input]: receipt },
+					fields: [{ key: 'valve', stateId: input, type: 'number', scale: 0.01, min: 0, max: 1 }],
+				}),
+			];
+			c.bindings = [
+				{
+					id: 'valve',
+					physicalId: 'anonymous-valve',
+					integrationId: 'generic',
+					family: 'Anonymous',
+					backendVersion: 'test',
+					capabilities: [
+						{
+							capability: 'valvePosition',
+							valueType: 'number',
+							unit: '',
+							readId: 'adaptivehome.0.connections.percent.valve',
+							freshness: {
+								verifiedAtId: 'adaptivehome.0.connections.percent.valve.verifiedAt',
+								maxAgeMs: 5000,
+							},
+						},
+					],
+				},
+			];
+			c.sources = [{ id: 'valve', kind: 'generic', ref: { entityId: 'valve', capability: 'valvePosition' } }];
+			const cfg = validateConfiguration(c);
+			await seed(h, cfg);
+			await preconfigure(h, cfg);
+			for (const [id, type] of [
+				[input, 'number'],
+				[link, 'boolean'],
+				[receipt, 'string'],
+			]) {
+				await h.objects.setObjectAsync(id, {
+					type: 'state',
+					common: {
+						name: 'Anonymous passive percent fixture',
+						type,
+						read: true,
+						write: false,
+						role: 'state',
+					},
+					native: {},
+				});
+			}
+			await h.states.setStateAsync(link, { val: true, ack: true });
+			let requests = 0,
+				commands = 0;
+			const listener = (id, value) => {
+				if (id === 'messagebox.system.adapter.hmip.42') {
+					requests++;
+				}
+				if (id.startsWith('hmip.42.') && value && !value.ack) {
+					commands++;
+				}
+			};
+			await h.states.subscribeMessage('system.adapter.hmip.42');
+			h.on('stateChange', listener);
+			const observer = createHmipPublicationEvidence(
+				'hmip.42',
+				[{ stateId: input, path: hmipEvidencePath('hmip.42', input), publicationValue: 'fractionToPercent' }],
+				{
+					readState: id => h.states.getStateAsync(id),
+					writeReceipt: (id, val) => h.states.setStateAsync(id, { val, ack: true }),
+				},
+			);
+			const rpc = await operator(h);
+			const publish = async (raw, cached = raw * 100) => {
+				const event = observer.event({
+					pushEventType: 'DEVICE_CHANGED',
+					device: { id: 'example', functionalChannels: { 1: { valvePosition: raw } } },
+				});
+				await h.states.setStateAsync(input, { val: cached, ack: true });
+				await delay(2);
+				await event.applied();
+				await observer.drain();
+			};
+			try {
+				await h.startAdapterAndWait(true);
+				await publish(0.72);
+				await until(async () => {
+					const s = (await rpc('status')).result.sources.valve;
+					return s?.quality === 'valid' && s.value === 0.72;
+				}, 'mapped 72 percent publication');
+				const batch = JSON.parse((await h.states.getStateAsync(receipt)).val);
+				assert.equal(batch.states[0].value, 72);
+				await publish(0.09);
+				await until(async () => {
+					const s = (await rpc('status')).result.sources.valve;
+					return s?.quality === 'valid' && s.value === 0.09;
+				}, 'mapped 9 percent publication');
+				await publish(0.72, 71);
+				await until(
+					async () => (await rpc('status')).result.sources.valve?.quality !== 'valid',
+					'mismatched percent invalidation',
+				);
+				await publish(1);
+				await until(async () => {
+					const s = (await rpc('status')).result.sources.valve;
+					return s?.quality === 'valid' && s.value === 1;
+				}, 'fully open mapped valve');
+				await until(
+					async () => (await rpc('status')).result.sources.valve?.quality !== 'valid',
+					'mapped percent receipt expiry',
+				);
+				assert.equal(requests, 0);
+				assert.equal(commands, 0);
+				assert.equal((await rpc('status')).result.commands.length, 0);
+			} finally {
+				observer.close();
+				h.removeListener('stateChange', listener);
+				await h.states.unsubscribeMessage('system.adapter.hmip.42');
+			}
+		});
+	});
 	suite('Passive HmIP through existing manufacturer states', getHarness => {
 		it('validates passive batch receipts for an unchanged old value without backend messages or device commands', async function () {
 			this.timeout(45000);
