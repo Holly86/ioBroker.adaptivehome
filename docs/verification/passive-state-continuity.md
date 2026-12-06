@@ -1,5 +1,9 @@
 # Passive state continuity and Hue identity correction
 
+This is the development record before Beta 15 publication. For the subsequently
+published package and authorized source-only installation, see
+[Beta 15 verification](beta15-release.md).
+
 This development change follows Beta 14. It is not a new release, a production
 installation or a physical acceptance. Existing age budgets do not change automatically.
 
@@ -80,5 +84,5 @@ its previous two-second default was not an adapter startup timeout.
 These checks do not prove radio availability, physical lamp state, 24-hour stability
 or readiness for actuator handoff. The current source-only production configuration,
 observed processes and manufacturer source files remained unchanged. New reader
-files and configuration are prepared offhost only. Actual missing devices and
+files and configuration were prepared offhost only during that correction task. Actual missing devices and
 expired measurements remain explicit open acceptance items.

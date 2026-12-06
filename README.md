@@ -9,7 +9,7 @@ No language model, notification account, Node-RED or separate web app is require
 The previous release added explicit per-field/guard freshness, last-reported diagnostics,
 independent local read failure handling and optional preservation of continuously
 observed quiet across device-only gaps. No automatic actuator handoff.
-See [Beta 14 verification](docs/verification/beta14-release.md).
+See [Beta 15 verification](docs/verification/beta15-release.md).
 
 **0.1.0-beta.13** certifies explicitly mapped HmIP device valve percentages against
 exact published cache values/versions. Passive receipt times and expiry remain
