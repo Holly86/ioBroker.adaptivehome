@@ -10,7 +10,16 @@ export function lightingRecovery(
 	gap: boolean,
 ): PolicyDecision | undefined {
 	const motion = ctx.inputs.motion;
-	const missing = ctx.actual?.quality !== 'valid' || motion?.quality !== 'valid';
+	const motionValid = motion?.quality === 'valid' && typeof motion.value === 'boolean';
+	const missing = ctx.actual?.quality !== 'valid' || !motionValid;
+	const preserveQuiet = fn.behavior?.preserveQuietOnDeviceGap === true;
+	if (preserveQuiet && ctx.owns && !ctx.manual) {
+		if (gap || !motionValid || motion?.value === true) {
+			delete memory.quietSince;
+		} else {
+			memory.quietSince ??= ctx.now;
+		}
+	}
 	const abandon = (reason: string): PolicyDecision => {
 		delete memory.commandId;
 		delete memory.lastMotion;
@@ -60,7 +69,9 @@ export function lightingRecovery(
 			return abandon('light_recovery_evidence_missing');
 		}
 		memory.lightRecoverySince ??= proof.at;
-		delete memory.quietSince;
+		if (!preserveQuiet) {
+			delete memory.quietSince;
+		}
 		if (ctx.now < proof.at || ctx.now - memory.lightRecoverySince > (fn.behavior?.maxRecoveryGapMs ?? 120000)) {
 			return abandon('light_recovery_expired');
 		}
@@ -80,11 +91,15 @@ export function lightingRecovery(
 			return noAction('light_recovery_waiting', 'A cached value alone does not prove recovery');
 		}
 		delete memory.lightRecoverySince;
-		memory.quietSince = ctx.now;
+		if (!preserveQuiet || memory.quietSince === undefined) {
+			memory.quietSince = ctx.now;
+		}
 		memory.lightEvidence = { ...proof, at: ctx.now };
 		return noAction(
 			'light_recovery_resumed',
-			'Unchanged own light verified; a complete new quiet period starts now',
+			preserveQuiet
+				? 'Unchanged own light verified; only continuously observed quiet time is retained'
+				: 'Unchanged own light verified; a complete new quiet period starts now',
 		);
 	}
 	if (memory.commandId && ctx.actual?.value !== false && ctx.actual?.value !== 0) {

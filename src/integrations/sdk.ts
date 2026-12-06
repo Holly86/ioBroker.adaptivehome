@@ -85,7 +85,7 @@ export { HmipNativeEndpoint, hmipProfile } from '../connections/heating-backend'
 export { HmipSessionSource } from '../connections/hmip-session';
 export { hmipPassiveConnection, hmipPassiveSchema } from '../connections/hmip-passive';
 export { attachHmipEvidence, hmipReceiptId, hmipBatchReceiptId, hmipEvidencePath } from '../connections/hmip-evidence';
-export type { HmipEvidencePort } from '../connections/hmip-evidence';
+export type { HmipEvidencePort, HmipEvidenceError } from '../connections/hmip-evidence';
 export { createHmipPublicationEvidence } from '../connections/hmip-publication';
 export type { HmipPublication, HmipPublicationEvidence, HmipPublicationField } from '../connections/hmip-publication';
 export { passiveFileContext, passiveContextSchema } from '../context/passive-files';

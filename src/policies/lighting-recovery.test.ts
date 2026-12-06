@@ -7,6 +7,7 @@ import { lightingDecision } from './lighting';
 describe('Automatic light recovery without adopting foreign ON states', () => {
 	function fixture() {
 		const fn = referenceConfiguration('apartment').functions[0];
+		fn.behavior ??= { continuityMs: 30000, awayOff: false, manualSignals: [], manualSignatureInputs: [] };
 		fn.parameters.holdMs = 300000;
 		let now = 1000000;
 		const sample = (value: boolean | number, capability: string): Observation => ({
@@ -53,6 +54,51 @@ describe('Automatic light recovery without adopting foreign ON states', () => {
 			assert.equal(f.step().value, undefined);
 		}
 		assert.equal(f.step().value, false);
+	});
+	it('optionally retains continuous sensor quiet through repeated device-only gaps at the original five- and twenty-minute deadline', () => {
+		for (const holdMs of [300000, 1200000]) {
+			const f = fixture();
+			f.fn.behavior!.preserveQuietOnDeviceGap = true;
+			f.fn.parameters.holdMs = holdMs;
+			const start = f.memory.quietSince!;
+			for (let elapsed = 5000; elapsed <= holdMs; elapsed += 5000) {
+				f.ctx.actual!.quality = elapsed % 30000 === 5000 ? 'unavailable' : 'valid';
+				const result = f.step();
+				assert.equal(f.memory.quietSince, start);
+				assert.equal(result.value, elapsed === holdMs ? false : undefined);
+			}
+		}
+	});
+	it('still discards unobserved quiet time on a sensor gap or a missed evaluation with preservation enabled', () => {
+		for (const sensorGap of [true, false]) {
+			const f = fixture();
+			f.fn.behavior!.preserveQuietOnDeviceGap = true;
+			if (sensorGap) {
+				f.ctx.inputs.motion!.quality = 'unavailable';
+				f.step();
+				f.ctx.inputs.motion!.quality = 'valid';
+				f.step();
+			} else {
+				f.step(31000);
+			}
+			assert.equal(f.memory.quietSince, f.ctx.now);
+			assert.equal(f.step(5000).value, undefined);
+		}
+	});
+	it('new movement during a device-only gap resets retained quiet time', () => {
+		const f = fixture();
+		f.fn.behavior!.preserveQuietOnDeviceGap = true;
+		f.ctx.actual!.quality = 'unavailable';
+		f.step();
+		f.ctx.inputs.motion!.value = true;
+		f.step();
+		assert.equal(f.memory.quietSince, undefined);
+		f.ctx.inputs.motion!.value = false;
+		f.step();
+		const start = f.ctx.now;
+		f.ctx.actual!.quality = 'valid';
+		f.step();
+		assert.equal(f.memory.quietSince, start);
 	});
 	it('recovers a short evaluation gap and never counts unknown quiet time', () => {
 		const f = fixture();

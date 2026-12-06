@@ -158,3 +158,38 @@ obere Intervallgrenze. Unterschiedliche begründete Fristen können über getren
 passive Verbindungen mit ausdrücklich gesetztem `maxAgeMs` vorbereitet werden.
 Es gibt keine automatische Fristverlängerung. Die [Prüfung und ihre Grenzen](verification/hmip-percent-freshness.md)
 unterscheiden Softwarekorrektur, Entwurf und unveränderte laufende Installation.
+
+## Feldfristen und Leserdiagnosen nach Beta 13
+
+`hmipPassiveConnection.fields[].maxAgeMs` legt die Frist eines einzelnen
+Ausgabewerts fest. Jeder Eintrag unter `guards[]` hat eine eigene optionale
+`maxAgeMs`-Frist; ohne Angabe gilt die Verbindungsfrist. Ein länger nutzbarer
+Messwert verlängert seine Erreichbarkeitsprüfung nicht. Auch Schutzwerte benötigen
+einen passenden, bestätigten und rechtzeitig empfangenen Nachweis. Alle Mitglieder
+einer Zusammenfassung müssen ihre Frist erfüllen. Das korrigiert die bisher
+fehlende Altersprüfung zusätzlicher Schutzwerte.
+
+Die Grenzen sind ausdrücklich gewählte Entscheidungstoleranzen, keine zugesagten
+Herstellerintervalle. Einstellungen bleiben zuletzt gemeldete Einstellungen.
+Ein längerer Grenzwert beweist weder eine neue Messung noch eine lückenlose
+Verbindung. Kontakte und Erreichbarkeit benötigen ihre eigenen Nachweise;
+ein Online-Status oder wiederholtes Cache-Lesen ersetzt diese nicht.
+Die Fristen nachgelagerter Gerätebindungen müssen zur gewählten Ausgabe passen.
+Beispiele und genaue JSON-Felder stehen im [englischen Vertrag](integration-sdk.md#per-field-freshness-and-passive-reader-diagnostics-development-after-beta-13).
+
+Die Statusabfrage zeigt unter `sourceEvidence` getrennt: akzeptiert, Meldung
+veraltet, Schutzwert veraltet, Nachweis fehlt und Voraussetzungen nicht erfüllt.
+`reportedValue`/`reportedAt` sind ausschließlich Diagnosewerte. Abgelaufene
+Steuereingaben bleiben unbekannt. `sourceInputDiagnostics` zeigt bereinigte
+Lesefehler je Eingang. Ein einzelner fehlgeschlagener Datenbanklesevorgang sperrt
+abhängige Ausgaben und Zusammenfassungen; unabhängige Werte bleiben verfügbar.
+
+Der optionale Rückruf `HmipEvidencePort.error(code)` unterscheidet Uhrfehler,
+Metadatenschreibfehler, Kapazitätsgrenzen, zu späte Veröffentlichung sowie
+Zeitüberschreitungen und sonstige Fehler beim lokalen Lesen. Keine Rohfehler oder
+Geheimnisse werden weitergereicht. Ein fehlgeschlagenes Metadatenschreiben bleibt
+für den nächsten normalen Durchlauf vorgemerkt, ohne sofortige Wiederholschleife.
+Der vorbereitete Herstellerleser verwirft alte Nachweise auch bei einer neuen
+Initialisierung mit demselben API-Objekt und ordnet alte/neue Metadatenschreibvorgänge.
+Einbau und Aktivierung sind getrennte Wartungsaufgaben; die Erweiterungen starten
+keinen Dienst und erzeugen keine Herstellerabfrage.

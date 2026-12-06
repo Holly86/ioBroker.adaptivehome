@@ -66,6 +66,16 @@ and event must confirm unchanged values, source identities and change markers.
 Recovery starts a complete new quiet period, including a configured twenty-minute
 period. New motion resets it again.
 
+Development after Beta 13 adds opt-in `behavior.preserveQuietOnDeviceGap: true`.
+Only a continuously observed valid motion sensor may retain quiet time across
+bounded actuator-only read gaps. Repeated such gaps cannot postpone the original
+five- or twenty-minute quiet deadline indefinitely. No command is issued while
+the actuator is unavailable, and all ownership/signature/recovery checks still
+apply. New movement, a sensor gap, a missed evaluation, restart or ownership loss
+discards the applicable quiet evidence. The default retains the previous full
+quiet-period restart behavior. This is a software rule option, not independent
+device expiry or a persisted ownership lease after restart.
+
 Missing history, changed evidence, a newer manual wish or an expired lease blocks
 automatic OFF. Status reports `light_recovery_waiting`, `light_recovery_resumed`,
 `light_recovery_changed`, `light_recovery_evidence_missing` or

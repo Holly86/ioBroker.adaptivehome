@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { deadline } from '../runtime/clock';
-import { hmipBatchReceiptId, hmipEvidencePath, type HmipEvidencePort } from './hmip-evidence';
+import { hmipBatchReceiptId, hmipEvidencePath, type HmipEvidencePort, type HmipEvidenceError } from './hmip-evidence';
 import { passivePublicationBatchSchema } from './passive-receipt';
 
 const fieldSchema = z.strictObject({
@@ -81,9 +81,9 @@ export function createHmipPublicationEvidence(
 		writing: Promise<void> | undefined;
 	let timer: ReturnType<typeof setTimeout> | undefined,
 		latestTime = -1;
-	const error = (): void => {
+	const error = (code: HmipEvidenceError): void => {
 		try {
-			port.error?.();
+			port.error?.(code);
 		} catch {
 			/* Diagnostics cannot affect the publisher. */
 		}
@@ -120,12 +120,19 @@ export function createHmipPublicationEvidence(
 			session,
 			states: [...proofs.values()],
 		});
+		let failed = false;
 		writing = Promise.resolve()
 			.then(() => port.writeReceipt(receiptId, json))
-			.catch(error);
+			.catch(() => {
+				failed = true;
+				dirty = true;
+				if (!closed) {
+					error('receipt_write');
+				}
+			});
 		await writing;
 		writing = undefined;
-		if (dirty) {
+		if (dirty && !failed) {
 			await flush();
 		}
 	};
@@ -148,7 +155,7 @@ export function createHmipPublicationEvidence(
 		try {
 			receivedAt = time();
 		} catch {
-			error();
+			error('clock');
 			schedule();
 			return { applied: flush, cancel: schedule };
 		}
@@ -172,7 +179,7 @@ export function createHmipPublicationEvidence(
 		});
 		if (tickets.size >= 64) {
 			tickets.delete(tickets.keys().next().value!);
-			error();
+			error('ticket_limit');
 		}
 		tickets.set(id, { receivedAt, candidates });
 		schedule();
@@ -200,22 +207,30 @@ export function createHmipPublicationEvidence(
 				try {
 					appliedAt = time();
 				} catch {
-					error();
+					error('clock');
 					schedule();
 					return;
 				}
 				if (appliedAt - job.receivedAt > 30000) {
-					error();
+					error('application_late');
 					schedule();
 					return;
 				}
 				await Promise.all(
 					job.candidates.map(async f => {
-						if (closed || versions.get(f.stateId) !== f.token) {
+						if (closed || versions.get(f.stateId) !== f.token || f.value === undefined) {
 							return;
 						}
 						try {
 							const s = await deadline(port.readState(f.stateId), 2000);
+							if (closed || versions.get(f.stateId) !== f.token) {
+								return;
+							}
+							const verifiedAt = time();
+							if (verifiedAt - job.receivedAt > 30000) {
+								error('application_late');
+								return;
+							}
 							if (closed || versions.get(f.stateId) !== f.token || !s?.ack || s.q || s.val !== f.value) {
 								return;
 							}
@@ -224,18 +239,26 @@ export function createHmipPublicationEvidence(
 								stateTs: s.ts,
 								value: s.val,
 								receivedAt: job.receivedAt,
-								appliedAt,
+								appliedAt: verifiedAt,
 							};
 							const parsed = passivePublicationBatchSchema.safeParse({
 								protocol: 'adaptivehome.passive-publication-batch.v1',
 								session,
 								states: [entry],
 							});
-							if (parsed.success && s.ts <= appliedAt && appliedAt <= now()) {
+							if (parsed.success && s.ts <= verifiedAt && verifiedAt <= now()) {
 								proofs.set(f.stateId, parsed.data.states[0]);
 							}
-						} catch {
-							error();
+						} catch (failure) {
+							if (!closed) {
+								error(
+									failure instanceof Error && failure.message === 'hmip_publication_clock'
+										? 'clock'
+										: failure instanceof Error && failure.message === 'deadline_exceeded'
+											? 'state_read_timeout'
+											: 'state_read_failed',
+								);
+							}
 						}
 					}),
 				);
@@ -250,7 +273,7 @@ export function createHmipPublicationEvidence(
 			const request = ++requestSequence;
 			if (requests.size >= 64) {
 				requests.delete(requests.keys().next().value!);
-				error();
+				error('request_limit');
 			}
 			if (!closed) {
 				requests.set(request, sequence);

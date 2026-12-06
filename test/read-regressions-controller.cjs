@@ -4,6 +4,94 @@ const { contextProfiles } = require('../build/integrations/context-profiles');
 const { seed, preconfigure, operator, until, delay } = require('./controller-suite.cjs');
 
 function defineReadRegressionTests({ suite }) {
+	suite('Independent field and guard freshness through actual controller', getHarness => {
+		it('separates last reported values, expired fields and expired guards without backend messages', async function () {
+			this.timeout(45000);
+			const h = getHarness(),
+				c = emptyConfiguration();
+			const { hmipPassiveConnection } = require('../build/integrations/sdk');
+			const temp = 'hmip.42.groups.example.actualTemperature',
+				profile = 'hmip.42.groups.example.activeProfile',
+				reach = 'hmip.42.devices.example.unreach',
+				online = 'hmip.42.info.connection';
+			c.connections = [
+				hmipPassiveConnection({
+					id: 'fields',
+					backend: 'hmip.42',
+					enabled: true,
+					intervalMs: 1000,
+					maxAgeMs: 2000,
+					fields: [
+						{
+							key: 'temperature',
+							stateId: temp,
+							type: 'number',
+							maxAgeMs: 60000,
+							guards: [{ stateId: reach, equals: false, maxAgeMs: 15000 }],
+						},
+						{ key: 'profile', stateId: profile, type: 'string', maxAgeMs: 60000 },
+						{ key: 'strict', stateId: temp, type: 'number' },
+					],
+				}),
+			];
+			const cfg = validateConfiguration(c);
+			await seed(h, cfg);
+			await preconfigure(h, cfg);
+			for (const [id, type] of [
+				[temp, 'number'],
+				[profile, 'string'],
+				[reach, 'boolean'],
+				[online, 'boolean'],
+			]) {
+				await h.objects.setObjectAsync(id, {
+					type: 'state',
+					common: { name: 'Anonymous freshness fixture', type, read: true, write: false, role: 'state' },
+					native: {},
+				});
+			}
+			const reported = Date.now() - 10000;
+			await h.states.setStateAsync(temp, { val: 20, ts: reported, ack: true });
+			await h.states.setStateAsync(profile, { val: 'PROFILE_1', ts: reported, ack: true });
+			await h.states.setStateAsync(reach, { val: false, ack: true });
+			await h.states.setStateAsync(online, { val: true, ack: true });
+			let requests = 0,
+				commands = 0;
+			const listener = (id, value) => {
+				if (id === 'messagebox.system.adapter.hmip.42') {
+					requests++;
+				}
+				if (id.startsWith('hmip.42.') && value && !value.ack) {
+					commands++;
+				}
+			};
+			await h.states.subscribeMessage('system.adapter.hmip.42');
+			h.on('stateChange', listener);
+			const rpc = await operator(h),
+				prefix = 'adaptivehome.0.connections.fields.';
+			try {
+				await h.startAdapterAndWait(true);
+				const first = await until(async () => {
+					const s = (await rpc('status')).result;
+					return s.sourceEvidence?.[`${prefix}temperature`]?.quality === 'valid' ? s : null;
+				}, 'independent field tolerance');
+				assert.equal(first.sourceEvidence[`${prefix}profile`].reportedAt, reported);
+				assert.equal(first.sourceEvidence[`${prefix}strict`].reason, 'report_expired');
+				assert.equal(first.sourceEvidence[`${prefix}strict`].reportedValue, 20);
+				await h.states.setStateAsync(reach, { val: false, ts: Date.now() - 30000, ack: true });
+				const second = await until(async () => {
+					const s = (await rpc('status')).result;
+					return s.sourceEvidence?.[`${prefix}temperature`]?.reason === 'guard_expired' ? s : null;
+				}, 'independent guard expiry');
+				assert.equal(second.sourceEvidence[`${prefix}profile`].quality, 'valid');
+				assert.equal(second.commands.length, 0);
+				assert.equal(requests, 0);
+				assert.equal(commands, 0);
+			} finally {
+				h.removeListener('stateChange', listener);
+				await h.states.unsubscribeMessage('system.adapter.hmip.42');
+			}
+		});
+	});
 	suite('Mapped HmIP percent publications through actual controller', getHarness => {
 		it('accepts exact published valve percentages, rejects mismatches and expires without manufacturer messages', async function () {
 			this.timeout(45000);

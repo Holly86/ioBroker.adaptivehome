@@ -2,8 +2,12 @@
   "common": {
     "name": "adaptivehome",
     "stopTimeout": 3000,
-    "version": "0.1.0-beta.13",
+    "version": "0.1.0-beta.14",
     "news": {
+      "0.1.0-beta.14": {
+        "en": "Independent passive field and guard freshness, last-reported diagnostics and isolated reader error recovery. Optional continuous quiet across bounded device-only gaps; no automatic actuator handoff.",
+        "de": "Getrennte Fristen für passive Werte und Schutzwerte, Diagnose zuletzt gemeldeter Werte und isolierte Leserfehlerbehandlung. Optionale durchgehende Ruhezeit trotz begrenzter Gerätelücken; keine automatische Aktorübergabe."
+      },
       "0.1.0-beta.13": {
         "en": "Certify explicitly mapped HmIP device valve percentages against exact published cache versions. Preserve field receipt times and expiry; no additional manufacturer polling or automatic actuator handoff.",
         "de": "Ausdrücklich zugeordnete HmIP-Geräteventile anhand exakt veröffentlichter Prozentwerte und Cache-Versionen bestätigen. Feldbezogene Empfangszeiten und Fristen erhalten; keine zusätzlichen Herstellerabfragen oder automatische Aktorübergabe."

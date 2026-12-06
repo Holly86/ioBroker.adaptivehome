@@ -37,6 +37,17 @@ const calendarRules = z.strictObject({
 });
 export const outputSchema = z.strictObject({
 	key,
+	// An explicit decision tolerance, not a claimed manufacturer delivery interval.
+	maxAgeMs: z.number().int().min(1000).max(86400000).optional(),
+	evidenceRequirements: z
+		.array(
+			z.strictObject({
+				timestampPath: selector,
+				maxAgeMs: z.number().int().min(1000).max(86400000),
+			}),
+		)
+		.max(8)
+		.optional(),
 	type: z.enum(['boolean', 'number', 'string']),
 	unit: z.string().max(32).default(''),
 	path: selector,

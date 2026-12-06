@@ -26,6 +26,7 @@ export const hmipPassiveSchema = z.strictObject({
 			z
 				.strictObject({
 					key: z.string().regex(/^[a-zA-Z0-9_-]{1,64}$/),
+					maxAgeMs: z.number().int().min(1000).max(86400000).optional(),
 					stateId: stateId.optional(),
 					stateIds: z.array(stateId).min(1).max(64).optional(),
 					aggregate: z.enum(['maximum', 'any', 'all']).optional(),
@@ -37,7 +38,13 @@ export const hmipPassiveSchema = z.strictObject({
 					max: z.number().finite().optional(),
 					map: z.record(z.string(), scalar).optional(),
 					guards: z
-						.array(z.strictObject({ stateId, equals: scalar }))
+						.array(
+							z.strictObject({
+								stateId,
+								equals: scalar,
+								maxAgeMs: z.number().int().min(1000).max(86400000).optional(),
+							}),
+						)
 						.max(6)
 						.default([]),
 				})
@@ -99,9 +106,18 @@ export function hmipPassiveConnection(input: HmipPassiveConfig): SourceConnectio
 		}
 		const members = ids.map(add),
 			value = members[0];
-		const guards = field.guards.map(guard => ({ key: add(guard.stateId), equals: guard.equals }));
+		const guards = field.guards.map(guard => ({
+			key: add(guard.stateId),
+			equals: guard.equals,
+			maxAgeMs: guard.maxAgeMs ?? config.maxAgeMs,
+		}));
 		return {
 			key: field.key,
+			maxAgeMs: field.maxAgeMs,
+			evidenceRequirements: guards.map(guard => ({
+				timestampPath: ['timestamps', guard.key],
+				maxAgeMs: guard.maxAgeMs,
+			})),
 			type: field.type,
 			unit: field.unit,
 			scale: field.scale,

@@ -467,6 +467,8 @@ class Adaptivehome extends utils.Adapter {
 						logging: this.sqlLogging.state(),
 						connections: { sources: this.sourceConnections.errors, native: this.nativeConnections.errors },
 						sourceDiagnostics: this.sourceConnections.diagnostics,
+						sourceInputDiagnostics: this.sourceConnections.inputErrors,
+						sourceEvidence: this.sourceConnections.evidence,
 					});
 					if (remoteScope) {
 						const status = result as {

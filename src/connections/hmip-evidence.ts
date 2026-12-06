@@ -14,8 +14,16 @@ const fieldSchema = z.strictObject({
 export interface HmipEvidencePort {
 	readState(id: string): Promise<StateValue | null>;
 	writeReceipt(id: string, json: string): Promise<void>;
-	error?(): void;
+	error?(code?: HmipEvidenceError): void;
 }
+export type HmipEvidenceError =
+	| 'clock'
+	| 'receipt_write'
+	| 'ticket_limit'
+	| 'request_limit'
+	| 'application_late'
+	| 'state_read_timeout'
+	| 'state_read_failed';
 export function hmipReceiptId(backend: string, stateId: string): string {
 	if (!/^hmip\.\d+$/.test(backend) || !stateId.startsWith(`${backend}.`)) {
 		throw Error('hmip_evidence_scope');

@@ -6,7 +6,7 @@ import { deadline } from '../runtime/clock';
 import { windowMatches } from '../config/schedule';
 import { createHash } from 'node:crypto';
 import { calendarAvailable, type CalendarRead } from '../context/read-observer';
-import { backendReadDocument, ReadBackoff, type ReadDiagnostic } from './read-errors';
+import { backendReadDocument, readFailure, ReadBackoff, type ReadDiagnostic } from './read-errors';
 import { passiveReceiptTime } from './passive-receipt';
 
 export function select(document: unknown, path: (string | number)[]): unknown {
@@ -179,6 +179,20 @@ export interface SourcePort {
 	getJSON(key: string): Promise<SourceDocument>;
 	readBackend?(backend: string): Promise<unknown>;
 }
+export interface SourceEvidence {
+	quality: 'valid' | 'stale' | 'unknown' | 'invalid';
+	reason:
+		| 'accepted'
+		| 'report_expired'
+		| 'guard_expired'
+		| 'evidence_missing'
+		| 'requirements_failed'
+		| 'source_read_failed';
+	maxAgeMs: number;
+	/** Last reported is diagnostic only; it does not make an expired output eligible for control. */
+	reportedAt?: number;
+	reportedValue?: string | number | boolean;
+}
 /** In-memory derived states only. No foreign/device writer exists on this port. */
 export class SourceConnections {
 	private values = new Map<string, StateValue>();
@@ -204,6 +218,8 @@ export class SourceConnections {
 	private signature = '';
 	readonly errors: Record<string, string> = {};
 	readonly diagnostics: Record<string, ReadDiagnostic> = {};
+	readonly inputErrors: Record<string, Record<string, ReadDiagnostic>> = {};
+	readonly evidence: Record<string, SourceEvidence> = {};
 	constructor(
 		private namespace: string,
 		private port: SourcePort,
@@ -225,6 +241,12 @@ export class SourceConnections {
 		}
 		for (const key of Object.keys(this.diagnostics)) {
 			delete this.diagnostics[key];
+		}
+		for (const key of Object.keys(this.inputErrors)) {
+			delete this.inputErrors[key];
+		}
+		for (const key of Object.keys(this.evidence)) {
+			delete this.evidence[key];
 		}
 		this.accepted.clear();
 		this.forecastEvidence.clear();
@@ -271,6 +293,7 @@ export class SourceConnections {
 				const attemptVersion = backoff.version;
 				try {
 					let data: SourceDocument;
+					const inputErrors: Record<string, ReadDiagnostic> = {};
 					if (c.kind === 'json-file') {
 						data = { document: await deadline(this.port.readFile(c.fileKey), 5000) };
 					} else if (c.kind === 'http-json') {
@@ -298,27 +321,35 @@ export class SourceConnections {
 						};
 						await Promise.all(
 							c.inputs.map(async input => {
-								const state = await deadline(this.port.readState(input.stateId), 5000);
-								const receiptAt = input.receiptStateId
-									? passiveReceiptTime(
-											input.stateId,
-											state,
-											await receipt(input.receiptStateId),
-											this.now(),
-										)
-									: state?.ts;
-								const valid =
-									!!state?.ack &&
-									!state.q &&
-									Number.isFinite(state.ts) &&
-									state.ts >= 0 &&
-									state.ts <= this.now() &&
-									receiptAt !== null &&
-									receiptAt !== undefined;
-								document.valid[input.key] = valid;
-								document.values[input.key] = valid ? state.val : null;
-								document.timestamps[input.key] = valid ? receiptAt : null;
-								document.changedAt[input.key] = valid ? (state.lc ?? state.ts) : null;
+								try {
+									const state = await deadline(this.port.readState(input.stateId), 5000);
+									const receiptAt = input.receiptStateId
+										? passiveReceiptTime(
+												input.stateId,
+												state,
+												await receipt(input.receiptStateId),
+												this.now(),
+											)
+										: state?.ts;
+									const valid =
+										!!state?.ack &&
+										!state.q &&
+										Number.isFinite(state.ts) &&
+										state.ts >= 0 &&
+										state.ts <= this.now() &&
+										receiptAt !== null &&
+										receiptAt !== undefined;
+									document.valid[input.key] = valid;
+									document.values[input.key] = valid ? state.val : null;
+									document.timestamps[input.key] = valid ? receiptAt : null;
+									document.changedAt[input.key] = valid ? (state.lc ?? state.ts) : null;
+								} catch (error) {
+									inputErrors[input.key] = readFailure(error, this.now()).diagnostic;
+									document.valid[input.key] = false;
+									document.values[input.key] = null;
+									document.timestamps[input.key] = null;
+									document.changedAt[input.key] = null;
+								}
 							}),
 						);
 						data = { document };
@@ -354,6 +385,11 @@ export class SourceConnections {
 					for (const output of c.outputs) {
 						this.project(c, output, data);
 					}
+					if (Object.keys(inputErrors).length) {
+						this.inputErrors[c.id] = inputErrors;
+					} else {
+						delete this.inputErrors[c.id];
+					}
 					delete this.errors[c.id];
 					delete this.diagnostics[c.id];
 					backoff.success(attemptVersion);
@@ -365,7 +401,13 @@ export class SourceConnections {
 					this.errors[c.id] = failure.diagnostic.code;
 					this.diagnostics[c.id] = failure.diagnostic;
 					for (const output of c.outputs) {
-						this.invalidate(`${connectionPrefix(this.namespace, c.id)}.${output.key}`);
+						const path = `${connectionPrefix(this.namespace, c.id)}.${output.key}`;
+						this.evidence[path] = {
+							quality: 'unknown',
+							reason: 'source_read_failed',
+							maxAgeMs: output.maxAgeMs ?? c.maxAgeMs,
+						};
+						this.invalidate(path);
 					}
 				} finally {
 					if (signature === this.signature) {
@@ -383,6 +425,7 @@ export class SourceConnections {
 	private project(c: SourceConnection, o: SourceOutput, data: SourceDocument): void {
 		const p = `${connectionPrefix(this.namespace, c.id)}.${o.key}`,
 			now = this.now();
+		const maxAgeMs = o.maxAgeMs ?? c.maxAgeMs;
 		const forecastRows = o.forecast?.points ? stateForecast(o, data.document, now) : undefined;
 		const stamps = o.timestampPaths?.map(path => sourceTimestamp(select(data.document, path)));
 		const evidenceTimes = forecastRows?.flatMap(p => p.times) ?? stamps ?? [];
@@ -397,13 +440,40 @@ export class SourceConnections {
 						: undefined;
 		const eventAt = o.eventTimestampPath ? sourceTimestamp(select(data.document, o.eventTimestampPath)) : undefined;
 		const value = decoded(o, data.document, now);
+		const expiredGuard = (o.evidenceRequirements ?? []).some(r => {
+			const time = sourceTimestamp(select(data.document, r.timestampPath));
+			return Number.isFinite(time) && time >= 0 && time <= now && now - time > r.maxAgeMs;
+		});
+		const reported =
+			checkedAt !== undefined &&
+			Number.isFinite(checkedAt) &&
+			checkedAt >= 0 &&
+			checkedAt <= now &&
+			value !== undefined;
+		const expired = reported && now - checkedAt > maxAgeMs;
+		this.evidence[p] = {
+			quality: expired || expiredGuard ? 'stale' : 'unknown',
+			reason: expired
+				? 'report_expired'
+				: expiredGuard
+					? 'guard_expired'
+					: reported
+						? 'requirements_failed'
+						: 'evidence_missing',
+			maxAgeMs,
+			...(reported ? { reportedAt: checkedAt, reportedValue: value as string | number | boolean } : {}),
+		};
 		if (
-			evidenceTimes.some(t => !Number.isFinite(t) || t < 0 || t > now || now - t > c.maxAgeMs) ||
+			evidenceTimes.some(t => !Number.isFinite(t) || t < 0 || t > now || now - t > maxAgeMs) ||
+			(o.evidenceRequirements ?? []).some(r => {
+				const time = sourceTimestamp(select(data.document, r.timestampPath));
+				return !Number.isFinite(time) || time < 0 || time > now || now - time > r.maxAgeMs;
+			}) ||
 			checkedAt === undefined ||
 			!Number.isFinite(checkedAt) ||
 			checkedAt > now ||
 			checkedAt < 0 ||
-			now - checkedAt > c.maxAgeMs ||
+			now - checkedAt > maxAgeMs ||
 			(eventAt !== undefined && (!Number.isFinite(eventAt) || eventAt > now || eventAt < 0)) ||
 			value === undefined ||
 			!o.requires.every(r => select(data.document, r.path) === r.equals) ||
@@ -497,6 +567,8 @@ export class SourceConnections {
 		const ts = eventAt ?? (changed ? (timed ? now : checkedAt) : previous.ts),
 			lc = changed ? ts : previous?.lc;
 		this.accepted.set(p, { checkedAt, eventAt, value, ts, lc, evaluatedAt: now, basis, phase });
+		this.evidence[p].quality = 'valid';
+		this.evidence[p].reason = 'accepted';
 		this.values.set(p, {
 			val: value,
 			ts,

@@ -131,8 +131,8 @@ superseded work cannot overwrite newer field evidence.
 One coalesced metadata state, at `hmipBatchReceiptId(backend)`, uses the additive
 `adaptivehome.passive-publication-batch.v1` protocol. Each entry contains
 `stateId`, exact `stateTs`/scalar `value`, genuine `receivedAt` and `appliedAt`.
-The last date is taken when the existing state publisher completes, at most
-30 seconds after receipt. The consumer requires the exact acknowledged cache
+The last date is taken after the existing state publisher completes and its
+exact cached publication is verified, at most 30 seconds after receipt. The consumer requires the exact acknowledged cache
 version/value and uses **receivedAt** for expiration. Local cache publication
 may occur after remote receipt; that difference cannot renew freshness. Old
 single/batch receipt formats remain supported. A new observer starts with an
@@ -198,7 +198,57 @@ settings (setpoint/profile) in the review. Settings or closed contacts may be
 quiet while unchanged; their last reported value is not a new measurement.
 Reachability/identity guards must be considered separately, rather than borrowing
 the age of a fresh value from another entity. When different justified age budgets
-are needed, compile separate passive connections with explicit `maxAgeMs` values.
+are needed, select explicit per-field `maxAgeMs` values (or separate connections).
 No connection budget changes automatically from observed averages or maxima.
 Keep unsupported control paths blocked until their required evidence contract
 is established. See the [normalization/freshness checks](verification/hmip-percent-freshness.md).
+
+## Per-field freshness and passive reader diagnostics (development after Beta 13)
+
+`hmipPassiveConnection.fields[].maxAgeMs` overrides the connection's decision
+tolerance for that output. Each `guards[]` entry independently accepts `maxAgeMs`,
+defaulting to the **connection** limit, not a longer field limit. Its receipt must
+be present, exact, acknowledged and within that guard limit. This corrects the
+previous check that accepted an arbitrarily old guard merely because its value
+matched. Aggregate outputs require every member's evidence within the output limit.
+An unchanged `info.connection` remains a negative gate, never proof of delivery.
+
+```js
+const connection = hmipPassiveConnection({
+    id: 'existing', backend: 'hmip.42', enabled: true, maxAgeMs: 180000,
+    fields: [{
+        key: 'temperature', stateId: 'hmip.42.groups.example.actualTemperature',
+        type: 'number', maxAgeMs: 900000,
+        guards: [{ stateId: 'hmip.42.devices.example.unreach', equals: false, maxAgeMs: 180000 }],
+    }],
+});
+```
+
+These illustrative limits are decision tolerances, **not** recommended hardware
+intervals. Configure the `receipts` map for all selected fields and guards when
+the manufacturer cache timestamp is not itself a field-specific receipt. The
+compiler emits `outputs[].maxAgeMs` and `evidenceRequirements` timestamp checks.
+Align downstream binding freshness limits with the chosen output tolerance.
+Settings remain last reported configuration; a longer age limit does not establish
+continuous delivery, contact state, current reachability or a new measurement.
+Keep actuator paths blocked until their required delivery contract is verified.
+
+`SourceConnections.evidence` (Admin status `sourceEvidence`) separates accepted,
+expired report, expired guard, missing evidence and failed requirements. A bounded
+`reportedValue`/`reportedAt` can remain visible as diagnostic history when the
+control output is null. It never renews `.verifiedAt` or supplies a valid input.
+`inputErrors` (Admin `sourceInputDiagnostics`) contains finite diagnostic codes by
+connection/input key. A failed local read invalidates affected outputs and guards,
+including dependent aggregates, while independent outputs remain available.
+
+`HmipEvidencePort.error(code)` optionally distinguishes `clock`, `receipt_write`,
+`ticket_limit`, `request_limit`, `application_late`, `state_read_timeout` and
+`state_read_failed`. Exception messages and device payloads are not included.
+Absent full-snapshot fields are revoked without unnecessary cache reads. A failed
+metadata write remains dirty for the next explicit drain/ordinary publication;
+there is no immediate retry loop and no manufacturer request. Close retires late
+work. The maintained host must also retire receipts on native reinitialization,
+even when it reuses the same API object, and serialize old/new-session metadata
+writes. This requires a compatible host/SDK installation in a separate task.
+Existing default input configurations remain readable; older strict packages
+reject the new explicit options, so retain their matching configuration for rollback.

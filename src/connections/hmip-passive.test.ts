@@ -42,7 +42,9 @@ describe('Passive HmIP manufacturer states, without a cloud port', () => {
 					unit: '°C',
 					min: -20,
 					max: 50,
-					guards: [{ stateId: `${backend}.groups.example-group.info.type`, equals: 'HEATING' }],
+					guards: [
+						{ stateId: `${backend}.groups.example-group.info.type`, equals: 'HEATING', maxAgeMs: 86400000 },
+					],
 				},
 			],
 		};

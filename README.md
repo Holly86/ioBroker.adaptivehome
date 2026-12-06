@@ -5,6 +5,11 @@ air quality, scheduled equipment and continuous minimum service. Start with one 
 learning up to an automatic observe → learn → plan → execute → check effect → rollback cycle.
 No language model, notification account, Node-RED or separate web app is required.
 
+**0.1.0-beta.14** adds explicit per-field/guard freshness, last-reported diagnostics,
+independent local read failure handling and optional preservation of continuously
+observed quiet across device-only gaps. No automatic actuator handoff.
+See [Beta 14 verification](docs/verification/beta14-release.md).
+
 **0.1.0-beta.13** certifies explicitly mapped HmIP device valve percentages against
 exact published cache values/versions. Passive receipt times and expiry remain
 unchanged; no polling or automatic actuator handoff is introduced. Manufacturer
@@ -67,7 +72,7 @@ Tested locally: Node 24.22.1, controller 7.2.5, Admin 8.3.11 on Windows.
 Download the release's `.tgz` and `SHA256SUMS.txt`. Verify its checksum, then run in the ioBroker directory:
 
 ```sh
-npm install ./iobroker.adaptivehome-0.1.0-beta.13.tgz
+npm install ./iobroker.adaptivehome-0.1.0-beta.14.tgz
 iobroker upload adaptivehome
 iobroker add adaptivehome --enabled
 ```
@@ -147,6 +152,14 @@ Meter readings, power integration and estimates have distinct labels and coverag
 household energy-saving claim is made.
 
 ## Changelog
+
+### 0.1.0-beta.14
+
+* Add separate passive output and guard age limits; preserve original receipt/event timestamps.
+* Separate last-reported diagnostics from valid control inputs and isolate local input read failures.
+* Categorize passive reader failures, retain failed metadata for bounded later processing and fence closed work.
+* Add opt-in continuous quiet-time preservation through bounded device-only gaps.
+* Verify compatible persisted configurations and exact frozen packages without manufacturer queries.
 
 ### 0.1.0-beta.13
 
