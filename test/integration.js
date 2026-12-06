@@ -28,12 +28,17 @@ for (const [name, configured, fallback] of [
 
 // Run integration tests - See https://github.com/ioBroker/testing for a detailed explanation and further options
 tests.integration(path.join(__dirname, '..'), { controllerVersion: '7.2.5', defineAdditionalTests: context => {
-    before(() => require('./artifact-proof.cjs').verifyArtifact());
+    before(function () {
+        // Hashing the frozen runtime/Admin files is disk I/O, not adapter startup.
+        this.timeout(15000);
+        require('./artifact-proof.cjs').verifyArtifact();
+    });
     require('./controller-suite.cjs').defineControllerTests(context);
     require('./sdk-controller.cjs').defineSdkTests(context);
     require('./connections-controller.cjs').defineConnectionTests(context);
     require('./hmip-host-controller.cjs').defineHmipHostTests(context);
     require('./read-regressions-controller.cjs').defineReadRegressionTests(context);
+    require('./passive-continuity-controller.cjs').definePassiveContinuityTests(context);
     require('./maintenance-controller.cjs').defineMaintenanceTests(context);
     require('./shutdown-controller.cjs').defineShutdownTests(context);
 		require('./sql-controller.cjs').defineSqlTests(context);

@@ -88,6 +88,7 @@ export { attachHmipEvidence, hmipReceiptId, hmipBatchReceiptId, hmipEvidencePath
 export type { HmipEvidencePort, HmipEvidenceError } from '../connections/hmip-evidence';
 export { createHmipPublicationEvidence } from '../connections/hmip-publication';
 export type { HmipPublication, HmipPublicationEvidence, HmipPublicationField } from '../connections/hmip-publication';
+export { createHmipDeliveryEvidence, hmipDeliveryReceiptId } from '../connections/hmip-delivery';
 export { passiveFileContext, passiveContextSchema } from '../context/passive-files';
 export type { HmipPassiveConfig } from '../connections/hmip-passive';
 export type {

@@ -8,6 +8,8 @@ import { createHash } from 'node:crypto';
 import { calendarAvailable, type CalendarRead } from '../context/read-observer';
 import { backendReadDocument, readFailure, ReadBackoff, type ReadDiagnostic } from './read-errors';
 import { passiveReceiptTime } from './passive-receipt';
+import { hmipDeliveryReceiptId, hmipRetainedTime } from './hmip-delivery';
+import { hmipBatchReceiptId } from './hmip-evidence';
 
 export function select(document: unknown, path: (string | number)[]): unknown {
 	let current = document;
@@ -187,15 +189,24 @@ export interface SourceEvidence {
 		| 'guard_expired'
 		| 'evidence_missing'
 		| 'requirements_failed'
-		| 'source_read_failed';
+		| 'source_read_failed'
+		| 'device_missing'
+		| 'device_ambiguous'
+		| 'device_unreachable'
+		| 'device_identity_invalid'
+		| 'continuity_expired';
+	// Device-level failures stay independent from a successful bridge GET.
 	maxAgeMs: number;
 	/** Last reported is diagnostic only; it does not make an expired output eligible for control. */
 	reportedAt?: number;
 	reportedValue?: string | number | boolean;
+	verifiedAt?: number;
+	evidenceKind?: 'field-report' | 'retained-state';
 }
 /** In-memory derived states only. No foreign/device writer exists on this port. */
 export class SourceConnections {
 	private values = new Map<string, StateValue>();
+	private validUntil = new Map<string, number>();
 	private definitions = new Map<string, StateMetadata>();
 	private attempted = new Map<string, number>();
 	private pending = new Set<string>();
@@ -219,7 +230,16 @@ export class SourceConnections {
 	readonly errors: Record<string, string> = {};
 	readonly diagnostics: Record<string, ReadDiagnostic> = {};
 	readonly inputErrors: Record<string, Record<string, ReadDiagnostic>> = {};
-	readonly evidence: Record<string, SourceEvidence> = {};
+	private readonly evidenceValues: Record<string, SourceEvidence> = {};
+	get evidence(): Record<string, SourceEvidence> {
+		for (const [path, expires] of this.validUntil) {
+			if (this.now() > expires && this.evidenceValues[path]) {
+				this.evidenceValues[path].quality = 'stale';
+				this.evidenceValues[path].reason = 'continuity_expired';
+			}
+		}
+		return this.evidenceValues;
+	}
 	constructor(
 		private namespace: string,
 		private port: SourcePort,
@@ -232,6 +252,7 @@ export class SourceConnections {
 		}
 		this.signature = signature;
 		this.values.clear();
+		this.validUntil.clear();
 		this.definitions.clear();
 		this.attempted.clear();
 		this.pending.clear();
@@ -245,8 +266,8 @@ export class SourceConnections {
 		for (const key of Object.keys(this.inputErrors)) {
 			delete this.inputErrors[key];
 		}
-		for (const key of Object.keys(this.evidence)) {
-			delete this.evidence[key];
+		for (const key of Object.keys(this.evidenceValues)) {
+			delete this.evidenceValues[key];
 		}
 		this.accepted.clear();
 		this.forecastEvidence.clear();
@@ -268,6 +289,11 @@ export class SourceConnections {
 		return this.definitions.get(id) ?? null;
 	}
 	read(id: string): StateValue | null {
+		const path = id.replace(/\.(?:verifiedAt|eventAt)$/, ''),
+			expires = this.validUntil.get(id) ?? this.validUntil.get(path);
+		if (expires !== undefined && this.now() > expires) {
+			return { val: null, ts: this.now(), ack: true, q: 1 };
+		}
 		return this.values.get(id) ?? null;
 	}
 	async refresh(connections: SourceConnection[]): Promise<void> {
@@ -317,6 +343,8 @@ export class SourceConnections {
 							values: {},
 							timestamps: {},
 							changedAt: {},
+							reportedAt: {},
+							validUntil: {},
 							valid: {},
 						};
 						await Promise.all(
@@ -339,9 +367,34 @@ export class SourceConnections {
 										state.ts <= this.now() &&
 										receiptAt !== null &&
 										receiptAt !== undefined;
-									document.valid[input.key] = valid;
+									let verifiedAt = receiptAt;
+									if (input.retainedState) {
+										const r = input.retainedState,
+											backend = /^hmip\.\d+/.exec(input.stateId)?.[0];
+										verifiedAt =
+											backend &&
+											input.receiptStateId === hmipBatchReceiptId(backend) &&
+											r.deliveryStateId === hmipDeliveryReceiptId(backend)
+												? hmipRetainedTime(
+														input.stateId,
+														state,
+														await receipt(input.receiptStateId),
+														await receipt(r.deliveryStateId),
+														this.now(),
+														r.maxSilenceMs,
+														r.maxHoldMs,
+													)
+												: null;
+										document.validUntil[input.key] =
+											verifiedAt === null || receiptAt === null || receiptAt === undefined
+												? null
+												: Math.min(verifiedAt + r.maxSilenceMs, receiptAt + r.maxHoldMs);
+									}
+									document.valid[input.key] =
+										valid && verifiedAt !== null && verifiedAt !== undefined;
 									document.values[input.key] = valid ? state.val : null;
-									document.timestamps[input.key] = valid ? receiptAt : null;
+									document.timestamps[input.key] = valid ? verifiedAt : null;
+									document.reportedAt[input.key] = valid ? receiptAt : null;
 									document.changedAt[input.key] = valid ? (state.lc ?? state.ts) : null;
 								} catch (error) {
 									inputErrors[input.key] = readFailure(error, this.now()).diagnostic;
@@ -349,6 +402,7 @@ export class SourceConnections {
 									document.values[input.key] = null;
 									document.timestamps[input.key] = null;
 									document.changedAt[input.key] = null;
+									document.reportedAt[input.key] = null;
 								}
 							}),
 						);
@@ -402,7 +456,7 @@ export class SourceConnections {
 					this.diagnostics[c.id] = failure.diagnostic;
 					for (const output of c.outputs) {
 						const path = `${connectionPrefix(this.namespace, c.id)}.${output.key}`;
-						this.evidence[path] = {
+						this.evidenceValues[path] = {
 							quality: 'unknown',
 							reason: 'source_read_failed',
 							maxAgeMs: output.maxAgeMs ?? c.maxAgeMs,
@@ -418,6 +472,7 @@ export class SourceConnections {
 		);
 	}
 	private invalidate(p: string): void {
+		this.validUntil.delete(p);
 		for (const suffix of ['', '.verifiedAt', '.eventAt']) {
 			this.values.set(p + suffix, { val: null, ts: this.now(), ack: true, q: 0x01 });
 		}
@@ -426,6 +481,33 @@ export class SourceConnections {
 		const p = `${connectionPrefix(this.namespace, c.id)}.${o.key}`,
 			now = this.now();
 		const maxAgeMs = o.maxAgeMs ?? c.maxAgeMs;
+		const expires = o.validUntilPaths?.map(path => sourceTimestamp(select(data.document, path)));
+		if (o.hueLight) {
+			const lights =
+				data.document && typeof data.document === 'object' && !Array.isArray(data.document)
+					? Object.values(data.document)
+					: [];
+			const matches = lights.filter(light => {
+				const identity = select(light, ['uniqueid']);
+				return typeof identity === 'string' && identity.toLowerCase() === o.hueLight!.uniqueId.toLowerCase();
+			});
+			const reason =
+				c.kind !== 'http-json'
+					? 'device_identity_invalid'
+					: matches.length === 0
+						? 'device_missing'
+						: matches.length !== 1
+							? 'device_ambiguous'
+							: select(matches[0], ['state', 'reachable']) !== true
+								? 'device_unreachable'
+								: undefined;
+			if (reason) {
+				this.evidenceValues[p] = { quality: 'unknown', reason, maxAgeMs };
+				this.invalidate(p);
+				return;
+			}
+			data = { ...data, document: matches[0] };
+		}
 		const forecastRows = o.forecast?.points ? stateForecast(o, data.document, now) : undefined;
 		const stamps = o.timestampPaths?.map(path => sourceTimestamp(select(data.document, path)));
 		const evidenceTimes = forecastRows?.flatMap(p => p.times) ?? stamps ?? [];
@@ -439,6 +521,11 @@ export class SourceConnections {
 						? data.fetchedAt
 						: undefined;
 		const eventAt = o.eventTimestampPath ? sourceTimestamp(select(data.document, o.eventTimestampPath)) : undefined;
+		const reportedAt = o.reportedTimestampPaths
+			? Math.min(...o.reportedTimestampPaths.map(path => sourceTimestamp(select(data.document, path))))
+			: o.reportedTimestampPath
+				? sourceTimestamp(select(data.document, o.reportedTimestampPath))
+				: checkedAt;
 		const value = decoded(o, data.document, now);
 		const expiredGuard = (o.evidenceRequirements ?? []).some(r => {
 			const time = sourceTimestamp(select(data.document, r.timestampPath));
@@ -451,7 +538,13 @@ export class SourceConnections {
 			checkedAt <= now &&
 			value !== undefined;
 		const expired = reported && now - checkedAt > maxAgeMs;
-		this.evidence[p] = {
+		const hasReport =
+			reportedAt !== undefined &&
+			Number.isFinite(reportedAt) &&
+			reportedAt >= 0 &&
+			reportedAt <= now &&
+			value !== undefined;
+		this.evidenceValues[p] = {
 			quality: expired || expiredGuard ? 'stale' : 'unknown',
 			reason: expired
 				? 'report_expired'
@@ -461,9 +554,13 @@ export class SourceConnections {
 						? 'requirements_failed'
 						: 'evidence_missing',
 			maxAgeMs,
-			...(reported ? { reportedAt: checkedAt, reportedValue: value as string | number | boolean } : {}),
+			...(hasReport ? { reportedAt, reportedValue: value as string | number | boolean } : {}),
+			...(reported && reportedAt !== checkedAt
+				? { verifiedAt: checkedAt, evidenceKind: 'retained-state' as const }
+				: {}),
 		};
 		if (
+			expires?.some(time => !Number.isFinite(time) || time < now) ||
 			evidenceTimes.some(t => !Number.isFinite(t) || t < 0 || t > now || now - t > maxAgeMs) ||
 			(o.evidenceRequirements ?? []).some(r => {
 				const time = sourceTimestamp(select(data.document, r.timestampPath));
@@ -567,8 +664,13 @@ export class SourceConnections {
 		const ts = eventAt ?? (changed ? (timed ? now : checkedAt) : previous.ts),
 			lc = changed ? ts : previous?.lc;
 		this.accepted.set(p, { checkedAt, eventAt, value, ts, lc, evaluatedAt: now, basis, phase });
-		this.evidence[p].quality = 'valid';
-		this.evidence[p].reason = 'accepted';
+		this.evidenceValues[p].quality = 'valid';
+		this.evidenceValues[p].reason = 'accepted';
+		if (expires) {
+			this.validUntil.set(p, Math.min(...expires));
+		} else {
+			this.validUntil.delete(p);
+		}
 		this.values.set(p, {
 			val: value,
 			ts,

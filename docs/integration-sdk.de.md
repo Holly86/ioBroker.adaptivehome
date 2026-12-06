@@ -193,3 +193,26 @@ Der vorbereitete Herstellerleser verwirft alte Nachweise auch bei einer neuen
 Initialisierung mit demselben API-Objekt und ordnet alte/neue Metadatenschreibvorgänge.
 Einbau und Aktivierung sind getrennte Wartungsaufgaben; die Erweiterungen starten
 keinen Dienst und erzeugen keine Herstellerabfrage.
+
+## Begrenzte Zustandsgültigkeit nach Beta 14 (Entwicklung)
+
+Unveränderte Sollwerte, Profile, Fenstermeldungen, Gruppenidentität und
+Erreichbarkeit können ausdrücklich begrenzt weiter gelten. Dafür sind der genaue
+Feldempfang, dieselbe Sitzung und fortlaufend beobachtete eingehende Frames des
+bestehenden Herstellersockets erforderlich. Ein Nachweis vor Beginn der
+Socketbeobachtung genügt nicht. Bei vollständigen Antworten muss bereits die
+zugehörige Anfrage nach Beginn dieser Beobachtung gestartet worden sein.
+
+`createHmipDeliveryEvidence` beobachtet ausschließlich vorhandene Übertragungen.
+Der Host muss Socketwechsel und verspätete Rückmeldungen unterscheiden. Nach
+Unterbrechung wird eine neue Sitzung mit neuen Feldnachweisen benötigt. Maximal
+25 Sekunden Sendepause und eine ausdrücklich festgelegte Haltefrist begrenzen
+die Gültigkeit. Ein Prozess-Heartbeat oder erneutes lokales Lesen genügt nicht.
+Temperatur-, Feuchte- und Ventilmesswerte können diese Ausnahme nicht verwenden.
+Ihr echtes Empfangsalter wird weiterhin geprüft.
+
+`reportedAt` bezeichnet weiter den Feldempfang; `verifiedAt` kann bei ausdrücklich
+gehaltenen Zuständen die belegte Verbindungskontinuität bezeichnen. Fehlende
+Nachweise bleiben unbekannt. Die neue Leserfassung und passende Konfiguration
+müssen gemeinsam abgenommen werden; ein alter laufender Leser unterstützt den
+neuen Nachweis nicht. [Details und Grenzen](verification/passive-state-continuity.md).

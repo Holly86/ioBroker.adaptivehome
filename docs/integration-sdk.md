@@ -252,3 +252,27 @@ even when it reuses the same API object, and serialize old/new-session metadata
 writes. This requires a compatible host/SDK installation in a separate task.
 Existing default input configurations remain readable; older strict packages
 reject the new explicit options, so retain their matching configuration for rollback.
+# Passive reported-state retention (development after Beta 14)
+
+`createHmipPublicationEvidence(...).session` is a read-only session identifier.
+`createHmipDeliveryEvidence(backend, session, metadataPort)` provides `opened()`,
+`received()` and `close()`. Call these only from passive observations of one exact
+existing socket. Never call manufacturer methods to obtain a proof. Publish after
+the native field publisher succeeds; create a new publication/delivery pair after
+a stream gap, reconnect, reinitialization or replacement. Do not import an old
+cache or a pre-open startup response as post-open field evidence. Fence old socket
+callbacks and order owned metadata writes across generations.
+
+An explicit `hmipPassiveConnection` configuration can add:
+
+```js
+delivery: { stateId: hmipDeliveryReceiptId(backend), maxSilenceMs: 25000 },
+retainedStates: { [selectedSettingId]: { maxHoldMs: 1800000 } },
+receipts: { [selectedSettingId]: hmipBatchReceiptId(backend) }
+```
+
+Only the documented canonical event states qualify. Measurements retain genuine
+field ages; the hold limit is not a guaranteed manufacturer update interval.
+Missing new metadata keeps retained inputs unavailable. `reportedAt` remains the
+field arrival time; optional `verifiedAt`/`evidenceKind: retained-state` identify
+continuity diagnostics. See [verification](verification/passive-state-continuity.md).

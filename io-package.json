@@ -2,8 +2,12 @@
   "common": {
     "name": "adaptivehome",
     "stopTimeout": 3000,
-    "version": "0.1.0-beta.14",
+    "version": "0.1.0-beta.15",
     "news": {
+      "0.1.0-beta.15": {
+        "en": "Bounded passive HmIP event-state continuity with exact session and field evidence; preserve measurement ages. Select Hue lights by hardware identity and diagnose missing, ambiguous or unreachable devices. No automatic actuator handoff.",
+        "de": "Begrenzte passive HmIP-Zustandsgültigkeit mit genauen Sitzungs- und Feldnachweisen; Messwertalter bleibt erhalten. Hue-Lichter über Geräteidentität auswählen und fehlende, doppelte oder unerreichbare Geräte erkennen. Keine automatische Aktorübergabe."
+      },
       "0.1.0-beta.14": {
         "en": "Independent passive field and guard freshness, last-reported diagnostics and isolated reader error recovery. Optional continuous quiet across bounded device-only gaps; no automatic actuator handoff.",
         "de": "Getrennte Fristen für passive Werte und Schutzwerte, Diagnose zuletzt gemeldeter Werte und isolierte Leserfehlerbehandlung. Optionale durchgehende Ruhezeit trotz begrenzter Gerätelücken; keine automatische Aktorübergabe."

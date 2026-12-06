@@ -25,6 +25,20 @@ Unknown members cannot silently become false. A changed source session breaks co
 An unchanged physical value retains its event time while actual read proof may advance.
 Missing, future, regressing, invalid or unreachable evidence cannot authorize control.
 
+Development after Beta 14 adds optional Hue hardware identity selection:
+
+```json
+{"key":"lamp","type":"boolean","hueLight":{"uniqueId":"00:11:22:33:44:55:66:77-01"},"path":["state","on"]}
+```
+
+Use this in an `http-json` light connection. The existing response must contain
+exactly one matching, reachable light. Output paths and predicates are relative to
+that light. Its display name and numeric bridge resource ID are not identity.
+Status distinguishes `device_missing`, `device_ambiguous` and `device_unreachable`.
+No pairing, discovery request or write is added. Existing path-based outputs remain
+compatible. See [the evidence contract](verification/passive-state-continuity.md)
+for the separately opt-in passive HmIP state-continuity contract.
+
 Each output provides virtual read paths:
 `adaptivehome.<instance>.connections.<connectionId>.<outputKey>`, `.verifiedAt` and, when
 declared, `.eventAt`. Reference these in capability mappings. Virtual paths are internal

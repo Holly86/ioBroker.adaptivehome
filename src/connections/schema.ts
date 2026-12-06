@@ -37,6 +37,10 @@ const calendarRules = z.strictObject({
 });
 export const outputSchema = z.strictObject({
 	key,
+	/** Select a Hue light by hardware identity, independently of its mutable bridge resource number. */
+	hueLight: z
+		.strictObject({ uniqueId: z.string().regex(/^[0-9a-f]{2}(?::[0-9a-f]{2}){7}-[0-9a-f]{2}$/i) })
+		.optional(),
 	// An explicit decision tolerance, not a claimed manufacturer delivery interval.
 	maxAgeMs: z.number().int().min(1000).max(86400000).optional(),
 	evidenceRequirements: z
@@ -56,6 +60,9 @@ export const outputSchema = z.strictObject({
 	// Source timestamps are mandatory for files/cache documents. File mtime is never evidence.
 	timestampPath: selector.optional(),
 	timestampPaths: z.array(selector).min(1).max(512).optional(),
+	reportedTimestampPath: selector.optional(),
+	reportedTimestampPaths: z.array(selector).min(1).max(512).optional(),
+	validUntilPaths: z.array(selector).min(1).max(128).optional(),
 	eventTimestampPath: selector.optional(),
 	sessionPath: selector.optional(),
 	requires: z
@@ -146,6 +153,17 @@ export const connectionSchema = z.discriminatedUnion('kind', [
 			.array(
 				z.strictObject({
 					key,
+					retainedState: z
+						.strictObject({
+							deliveryStateId: z
+								.string()
+								.min(3)
+								.max(512)
+								.regex(/^hmip\.\d+\.adaptivehomeEvidence\.[a-f0-9]{64}$/),
+							maxSilenceMs: z.number().int().min(1000).max(25000),
+							maxHoldMs: z.number().int().min(1000).max(86400000),
+						})
+						.optional(),
 					receiptStateId: z
 						.string()
 						.min(3)

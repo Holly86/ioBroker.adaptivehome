@@ -1,5 +1,7 @@
 import { z } from 'zod';
 import { connectionSchema, type SourceConnection } from './schema';
+import { hmipDeliveryReceiptId, hmipRetainableState } from './hmip-delivery';
+import { hmipBatchReceiptId } from './hmip-evidence';
 
 const scalar = z.union([z.boolean(), z.number().finite(), z.string().max(512)]);
 const stateId = z
@@ -17,6 +19,21 @@ export const hmipPassiveSchema = z.strictObject({
 	enabled: z.boolean().default(false),
 	intervalMs: z.number().int().min(1000).max(86400000).default(15000),
 	maxAgeMs: z.number().int().min(1000).max(86400000).default(180000),
+	delivery: z
+		.strictObject({
+			stateId,
+			maxSilenceMs: z.number().int().min(1000).max(25000),
+		})
+		.optional(),
+	retainedStates: z
+		.record(
+			stateId,
+			z.strictObject({
+				maxHoldMs: z.number().int().min(1000).max(86400000),
+			}),
+		)
+		.refine(v => Object.keys(v).length <= 512)
+		.optional(),
 	receipts: z
 		.record(stateId, stateId)
 		.refine(v => Object.keys(v).length <= 512)
@@ -71,8 +88,11 @@ export type HmipPassiveConfig = z.input<typeof hmipPassiveSchema>;
  */
 export function hmipPassiveConnection(input: HmipPassiveConfig): SourceConnection {
 	const config = hmipPassiveSchema.parse(input);
-	const inputs: { key: string; stateId: string; receiptStateId?: string }[] = [],
+	const inputs: Extract<SourceConnection, { kind: 'state-map' }>['inputs'] = [],
 		keys = new Map<string, string>();
+	if (config.delivery && config.delivery.stateId !== hmipDeliveryReceiptId(config.backend)) {
+		throw Error('hmip_passive_delivery_scope');
+	}
 	const add = (id: string): string => {
 		if (!id.startsWith(`${config.backend}.`)) {
 			throw Error('hmip_passive_foreign_state');
@@ -82,10 +102,30 @@ export function hmipPassiveConnection(input: HmipPassiveConfig): SourceConnectio
 			key = `input${keys.size}`;
 			keys.set(id, key);
 			const receiptStateId = config.receipts?.[id];
+			const retained = config.retainedStates?.[id];
+			if (
+				retained &&
+				(!hmipRetainableState(id) || receiptStateId !== hmipBatchReceiptId(config.backend) || !config.delivery)
+			) {
+				throw Error('hmip_passive_retained_scope');
+			}
 			if (receiptStateId && !receiptStateId.startsWith(`${config.backend}.adaptivehomeEvidence.`)) {
 				throw Error('hmip_passive_receipt_scope');
 			}
-			inputs.push({ key, stateId: id, ...(receiptStateId ? { receiptStateId } : {}) });
+			inputs.push({
+				key,
+				stateId: id,
+				...(receiptStateId ? { receiptStateId } : {}),
+				...(retained
+					? {
+							retainedState: {
+								deliveryStateId: config.delivery!.stateId,
+								maxSilenceMs: config.delivery!.maxSilenceMs,
+								maxHoldMs: retained.maxHoldMs,
+							},
+						}
+					: {}),
+			});
 		}
 		return key;
 	};
@@ -111,6 +151,9 @@ export function hmipPassiveConnection(input: HmipPassiveConfig): SourceConnectio
 			equals: guard.equals,
 			maxAgeMs: guard.maxAgeMs ?? config.maxAgeMs,
 		}));
+		const retainedKeys = [...members, ...guards.map(guard => guard.key)].filter(
+			key => inputs.find(input => input.key === key)?.retainedState,
+		);
 		return {
 			key: field.key,
 			maxAgeMs: field.maxAgeMs,
@@ -130,6 +173,9 @@ export function hmipPassiveConnection(input: HmipPassiveConfig): SourceConnectio
 			transform: field.aggregate ?? 'scalar',
 			timestampPath: field.aggregate ? undefined : ['timestamps', value],
 			timestampPaths: field.aggregate ? members.map(key => ['timestamps', key]) : undefined,
+			reportedTimestampPath: field.aggregate ? undefined : ['reportedAt', value],
+			reportedTimestampPaths: field.aggregate ? members.map(key => ['reportedAt', key]) : undefined,
+			validUntilPaths: retainedKeys.length ? retainedKeys.map(key => ['validUntil', key]) : undefined,
 			eventTimestampPath: field.aggregate ? undefined : ['changedAt', value],
 			requires: [
 				{ path: ['valid', value], equals: true },
@@ -144,6 +190,9 @@ export function hmipPassiveConnection(input: HmipPassiveConfig): SourceConnectio
 	});
 	if (Object.keys(config.receipts ?? {}).some(id => !keys.has(id))) {
 		throw Error('hmip_passive_unused_receipt');
+	}
+	if (Object.keys(config.retainedStates ?? {}).some(id => !keys.has(id))) {
+		throw Error('hmip_passive_unused_retained_state');
 	}
 	return connectionSchema.parse({
 		id: config.id,

@@ -22,6 +22,7 @@ export interface HmipPublication {
 	cancel(): void;
 }
 export interface HmipPublicationEvidence {
+	readonly session: string;
 	/** Mark dispatch of an existing request so a later reply cannot overwrite intervening pushes. */
 	beginSnapshot(): { received(document: unknown): HmipPublication; cancel(): void };
 	snapshot(document: unknown): HmipPublication;
@@ -296,6 +297,7 @@ export function createHmipPublicationEvidence(
 				},
 			};
 		},
+		session,
 		snapshot: document =>
 			capture(selected.map(f => ({ stateId: f.stateId, value: f.path.reduce<unknown>(member, document) }))),
 		event: raw => {

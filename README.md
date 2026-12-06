@@ -5,7 +5,8 @@ air quality, scheduled equipment and continuous minimum service. Start with one 
 learning up to an automatic observe → learn → plan → execute → check effect → rollback cycle.
 No language model, notification account, Node-RED or separate web app is required.
 
-**0.1.0-beta.14** adds explicit per-field/guard freshness, last-reported diagnostics,
+**0.1.0-beta.15** adds bounded passive state continuity and exact Hue light identity.
+The previous release added explicit per-field/guard freshness, last-reported diagnostics,
 independent local read failure handling and optional preservation of continuously
 observed quiet across device-only gaps. No automatic actuator handoff.
 See [Beta 14 verification](docs/verification/beta14-release.md).
@@ -72,7 +73,7 @@ Tested locally: Node 24.22.1, controller 7.2.5, Admin 8.3.11 on Windows.
 Download the release's `.tgz` and `SHA256SUMS.txt`. Verify its checksum, then run in the ioBroker directory:
 
 ```sh
-npm install ./iobroker.adaptivehome-0.1.0-beta.14.tgz
+npm install ./iobroker.adaptivehome-0.1.0-beta.15.tgz
 iobroker upload adaptivehome
 iobroker add adaptivehome --enabled
 ```
@@ -152,6 +153,13 @@ Meter readings, power integration and estimates have distinct labels and coverag
 household energy-saving claim is made.
 
 ## Changelog
+
+### 0.1.0-beta.15
+
+* Add opt-in bounded continuity for reported HmIP settings, identity, windows and reachability using exact field and incoming-stream evidence. Measurements retain genuine ages.
+* Fence reconnects and late socket callbacks in the prepared maintained reader; never add manufacturer requests.
+* Select Hue lights by hardware identity and distinguish missing, ambiguous and unreachable resources from confirmed OFF.
+* Verify the built package in isolation; keep physical expiry, App priority and writer handoff as separate acceptance gates.
 
 ### 0.1.0-beta.14
 
